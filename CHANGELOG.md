@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-09
+
+### Added
+
+- **Notes tab in the PDF reader.** A third tab in the side panel lists your highlights, notes and drawings in page order. Click one to jump to it. The × removes it, and Ctrl+Z brings it back.
+- **Sticky notes.** The note button, then a click on the page, puts a typed note there (up to 2,000 characters). Click the note to read, edit or delete it. Empty notes are not kept. Notes are saved with your highlights and drawings and are never shared.
+
+### Changed
+
+- **Faster opening on late pages.** The reader measures only the pages around your saved page before showing it and measures the rest in the background. If the other pages turn out to be a different size, the view stays on your page.
+- **Ctrl + scroll zooms around the pointer.** The spot under the mouse stays under it, instead of zooming around the current page.
+
 ## [3.4.0] - 2026-12-09
 
 ### Added
@@ -189,7 +201,8 @@ A reliability, privacy and polish release, based on a full code audit. It also b
 
 - First version of Tabora.
 
-[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/mehmoodulhaq570/tabora/releases/tag/v3.2.0

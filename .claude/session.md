@@ -71,50 +71,30 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - [ ] 07 Quick capture with highlights and reminders
 - [ ] 08 Backup, restore points and export
 
-### Done after 3.2.0 (commit `6082f2f`, in CHANGELOG [Unreleased])
+### Done after 3.2.0 (commit `6082f2f`, released in 3.3.0)
 - `link.createdAt` set on every new link; older links get it from the timestamp inside their id (`timestampFromId`). Popup says "On Home · saved 3 days ago" (`formatRelativeTime`).
 - Search covers every page, current page first; other pages labelled "Page / Board".
 - Hint strip (`HINTS` in dashboard.js): one tip at a time, retired when used or dismissed (`settings.hintsSeen`), hidden in the session where onboarding finishes, toggle `settings.showHints`.
 
-### UI pass on dialogs (commit `6082f2f`, in CHANGELOG [Unreleased])
+### UI pass on dialogs (commit `6082f2f`, released in 3.3.0)
 - `requestDeleteConfirmation` takes `tone`: "trash" (default, reversible), "danger" (permanent, solid red), "neutral" (restore, reset, Smart organize). The default caution text is gone.
 - Import: `resetImportDialog`, `showTextImportPanel`, `updateTextImportStatus`; the preview has an editable board name and `#importFetchDetails`.
 - Workspace tools: 6 views (the Knowledge graph was removed), `showFeatureView`, `renderOverviewStatus`, Rooms split into share and join fields (`#roomShareCode`, `#roomSharePassword`, `#roomCode`, `#roomPassword`).
 - `normalizeUrl` rejects hosts with spaces, and bare words without a dot.
 
-### Local PDF links, step 1 (branch `feature/local-pdf-links`, in CHANGELOG [Unreleased])
-- `normalizeUrl` accepts `C:\x.pdf`, UNC paths and `file:///…pdf` only (`normalizeLocalPdf`); other local files are refused. `isLocalPdfUrl`, `isPdfUrl`, `linkOpenUrl` (adds `#page=N`), `linkSubtitle`, `defaultLinkTitle`, `invalidLinkMessage` live in `shared.js`.
-- `link.pdf = { page }` is optional. The link dialog has a "Resume at page" field (`#linkPdfField`). Local PDFs get a PDF icon, skip metadata fetch and Link health, and are left out of shared boards and Rooms.
-- Smoke test saves a PDF through the dialog and checks the opened tab ends in `#page=3`. Passes on Edge and on Brave (throwaway profile, `--load-extension` still works there).
-- Step 1 merged (PR #1).
-
-### Local PDF reader, step 2 (branch `feature/pdf-reader`, in CHANGELOG [Unreleased])
-- Spike on Brave: `showOpenFilePicker` does not exist (no saved file handles). A Tabora page can `fetch("file:///…")` once the optional `file:///*` permission is granted (and "Allow access to file URLs" is on). So: read by path; if that fails, a prompt offers Allow, extension settings, or Choose the file (`<input type=file>`, also drag and drop).
-- `reader.html/js/css` draw the pages with vendored pdf.js 6.5.438 (`vendor/pdfjs/`, 3.9 MB, no CMaps). Lazy canvas render around the viewport, zoom steps, fit width (capped at 1000 px), page box, password prompt.
-- Progress: `link.pdf = { page?, pages? }`, saved 500 ms after the page changes and on `pagehide` via `setLinkPdfProgress`. Skipped in private mode. Setting `openPdfsInReader` (default on). Local PDFs only; online PDFs still open in the browser viewer at `#page=N`.
-- Restore: `restoreTarget` keeps scrolling back to the saved page until you scroll, click or press a key. The first layout is skipped while the tab has no width; a `ResizeObserver` lays out once it is shown.
-- Card shows "Page 42 of 300" and a `.pdf-progress` bar; the Recently opened chip adds "· p. 42".
-- Smoke test covers: render, save page 4, card text and bar, reopen on page 4, missing file prompt, picking the file. Passes on Brave. The theme step of the smoke test is intermittently flaky on the original code too.
-- **Not done:** text selection and search in the reader, online PDFs in the reader, saved zoom, CMaps for non-embedded CJK fonts. Firefox by hand.
+### PDF support (released in 3.3.0, 3.4.0 and 3.5.0)
+- **Links:** `normalizeUrl` accepts `C:\x.pdf`, UNC paths and `file:///…pdf` only (`normalizeLocalPdf`); other local files are refused. `isLocalPdfUrl`, `isPdfUrl`, `linkOpenUrl`, `linkSubtitle`, `defaultLinkTitle` live in `shared.js`. Local PDFs get a PDF icon, skip metadata and Link health, and are left out of shared boards and Rooms. "Resume at page" field in the link dialog (`#linkPdfField`).
+- **Brave facts:** `showOpenFilePicker` does not exist, so no file handles. A Tabora page can `fetch("file:///…")` once the optional `file:///*` permission is granted and "Allow access to file URLs" is on. The Allow button needs the permission in the manifest, so after a manifest change a browser that kept the old one must be re-added (Load unpacked), not just reloaded. Fallbacks: "Choose the file…" and drag-and-drop.
+- **Reader:** `reader.html/js/css`, vendored pdf.js 6.5.438 (`vendor/pdfjs/`, 3.9 MB, no CMaps). Lazy canvas render around the viewport, drawn at the screen's real resolution (at least 2x when small), zoom 25–500%, fit width (capped at 1000 px) and fit page, page box, password prompt, search (Ctrl+F) over a pdf.js text layer, page previews, contents (outline), Notes tab.
+- **Saved per link:** `link.pdf = { page?, pages?, zoom? }` (`setLinkPdfProgress`, 500 ms after changes and on `pagehide`; skipped in private mode) and `link.annotations = { highlights?, strokes?, pins? }` (`setLinkAnnotations`, 600 ms debounce). Coordinates are fractions of the page width. Not written into the PDF.
+- **Opening at a saved page:** `opening` flag; pages stay hidden ("Opening at page N…") until scrolled; only pages near the saved one are measured first, the rest in the background (`NEAR_PAGES`). `restoreTarget` keeps returning to the saved page until you scroll, click or press a key. The current page is the one with most of it on screen.
+- **Online PDFs:** open in the reader after a per-site optional permission (`origins: ["https://host/*"]`); a failed download offers Try again or the browser viewer.
+- **Settings:** `openPdfsInReader` (default on), `readerCtrlWheelZoom` (default on; Ctrl+wheel and Ctrl+/- zoom the PDF around the pointer).
+- **Smoke test:** covers save through the dialog, reading, search, zoom, previews, contents, fit page, highlights, pen, notes, Ctrl+wheel focus, opening a 300-page file with mixed page sizes without a flash, missing file, online PDF (skipped on a fresh profile). Waits poll for state. Run it on a fresh Brave profile started with the dashboard URL.
+- **Not done:** CMaps for non-embedded CJK fonts, "download with annotations" (writing them into a copy of the PDF), Firefox by hand.
 
 ### Open questions and follow-ups
 - [ ] Test by hand in **Firefox**: favicon fallback, `search.search` fallback, and the new popup.
 - [ ] Test by hand: commit a bookmark import from the onboarding card (it asks for site access).
 - [ ] Test by hand: Link health against real sites, and fetching titles during import (only tested with fake fetch results).
-- [ ] Release 3.3.0 (bump `manifest.json`, date the CHANGELOG section).
-
-### PDF polish (branch `feature/pdf-polish`, not merged yet)
-- Smoke test theme step now waits for state instead of fixed 300 ms sleeps (5 of 5 runs pass; it failed 2 of 5 before).
-- Zoom saved per PDF in `link.pdf.zoom` (manual zoom only; fit width is not stored).
-- Reader text layer, selection, Ctrl+F search with marks and next/previous.
-- Online PDFs open in the reader after a per-site optional permission.
-- Left: merge, then release 3.3.0 (version bump, date the CHANGELOG section, tag).
-
-### PDF reader sidebar (working tree, not committed yet)
-- Pages tab (lazy thumbnails), Contents tab (outline from the PDF), Fit page, sharper rendering at high zoom, page number = page most on screen.
-- Smoke test: fresh profiles skip the online-PDF check (the site permission prompt needs a click); the check ran in a warm profile.
-- Left: commit, PR and merge; then a 3.4.0 release if wanted.
-- Highlights (4 colours, click to recolour/remove) and pen (4 colours, 3 sizes, eraser, undo) in the reader; saved in `link.annotations`, coordinates as fractions of page width. Not written into the PDF.
-- Opening a PDF at a saved page hides the pages until scrolled (no page-1 flash).
-- Smoke test startup, theme and popup waits now poll instead of sleeping.
-- Not done: highlights list in the side panel, sticky notes, "download with annotations".
+- [ ] Try the reader on a large real book (300+ pages) and on a scanned PDF (search finds no text).

@@ -1,4 +1,4 @@
-/* global TABORA_HIGHLIGHT_COLORS, TABORA_PEN_COLORS, TABORA_MAX_STROKES, setLinkAnnotations, makeId, taboraApi, getTaboraState, setLinkPdfProgress, linkOpenUrl, isLocalPdfUrl, isPdfUrl, cleanPdfPage, cleanPdfPageCount, cleanPdfZoom */
+/* global TABORA_HIGHLIGHT_COLORS, TABORA_PEN_COLORS, TABORA_MAX_STROKES, TABORA_MAX_PINS, setLinkAnnotations, makeId, taboraApi, getTaboraState, setLinkPdfProgress, linkOpenUrl, isLocalPdfUrl, isPdfUrl, cleanPdfPage, cleanPdfPageCount, cleanPdfZoom */
 "use strict";
 
 // Tabora's own PDF reader. It draws the pages itself (pdf.js), so it knows which page you are on
@@ -13,6 +13,7 @@ const MAX_CANVAS_PIXELS = 32_000_000;
 const MIN_RENDER_DENSITY = 2;
 const MAX_RENDER_DENSITY = 5;
 const THUMB_WIDTH = 120;
+const NEAR_PAGES = 4;
 const PEN_SIZES = { thin: 0.0018, medium: 0.004, thick: 0.009 };
 const NOTES_SAVE_DELAY_MS = 600;
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -36,6 +37,13 @@ const nodes = {
   openInBrowser: byId("openInBrowser"),
   fitPage: byId("fitPage"),
   penToggle: byId("penToggle"),
+  noteToggle: byId("noteToggle"),
+  tabNotes: byId("tabNotes"),
+  notesList: byId("notesList"),
+  pinEditor: byId("pinEditor"),
+  pinText: byId("pinText"),
+  pinDelete: byId("pinDelete"),
+  pinDone: byId("pinDone"),
   drawBar: byId("drawBar"),
   penEraser: byId("penEraser"),
   penUndo: byId("penUndo"),
@@ -320,7 +328,7 @@ async function openDocument(data) {
     return box;
   });
   nodes.pages.append(...boxes);
-  notes = { highlights: [], strokes: [] };
+  notes = { highlights: [], strokes: [], pins: [] };
   notesSaved = "";
   undoStack.length = 0;
   setDrawMode(false);
@@ -350,9 +358,10 @@ async function openDocument(data) {
     nodes.opening.hidden = false;
     opening = true;
   }
-  // Pages above the resume point need their real height before scrolling, or the position drifts.
+  // Measure only the pages around the saved one before showing it. Pages not measured yet count as the size of page 1,
+  // and the rest are measured in the background; if any differ, the view is kept on your page.
   try {
-    await measurePages(doc, 0, start);
+    await measurePages(doc, Math.max(0, start - 1 - NEAR_PAGES), Math.min(pageCount, start + NEAR_PAGES));
   } finally {
     opening = false;
   }
@@ -822,14 +831,16 @@ function markThumb() {
 }
 
 function setSidebarTab(name) {
-  const outline = name === "outline" && !nodes.tabOutline.hidden;
-  nodes.thumbList.hidden = outline;
-  nodes.outlineList.hidden = !outline;
-  nodes.tabThumbs.classList.toggle("is-active", !outline);
-  nodes.tabOutline.classList.toggle("is-active", outline);
-  nodes.tabThumbs.setAttribute("aria-selected", String(!outline));
-  nodes.tabOutline.setAttribute("aria-selected", String(outline));
-  if (!outline) markThumb();
+  const tab = name === "outline" && !nodes.tabOutline.hidden ? "outline" : name === "notes" ? "notes" : "thumbs";
+  nodes.thumbList.hidden = tab !== "thumbs";
+  nodes.outlineList.hidden = tab !== "outline";
+  nodes.notesList.hidden = tab !== "notes";
+  for (const [button, key] of [[nodes.tabThumbs, "thumbs"], [nodes.tabOutline, "outline"], [nodes.tabNotes, "notes"]]) {
+    button.classList.toggle("is-active", tab === key);
+    button.setAttribute("aria-selected", String(tab === key));
+  }
+  if (tab === "thumbs") markThumb();
+  if (tab === "notes") renderNotesList();
 }
 
 function setSidebar(open) {
@@ -954,6 +965,7 @@ nodes.fitPage.addEventListener("click", fitToPage);
 nodes.sidebarToggle.addEventListener("click", () => setSidebar(nodes.sidebar.hidden));
 nodes.tabThumbs.addEventListener("click", () => setSidebarTab("thumbs"));
 nodes.tabOutline.addEventListener("click", () => setSidebarTab("outline"));
+nodes.tabNotes.addEventListener("click", () => setSidebarTab("notes"));
 nodes.openInBrowser.addEventListener("click", () => { void openInBrowserViewer(); });
 nodes.fileInput.addEventListener("change", () => {
   const file = nodes.fileInput.files?.[0];
@@ -970,7 +982,7 @@ nodes.scroll.addEventListener("drop", (event) => {
 });
 // ---- Highlights and pen ----
 
-let notes = { highlights: [], strokes: [] };
+let notes = { highlights: [], strokes: [], pins: [] };
 let notesSaved = "";
 let notesTimer = 0;
 let drawMode = false;
@@ -992,15 +1004,18 @@ function createPageNotes(index) {
   ink.setAttribute("aria-hidden", "true");
   const surface = document.createElement("div");
   surface.className = "annot-surface";
-  pageNotes[index] = { marks, ink, surface };
-  return [marks, ink, surface];
+  const pins = document.createElement("div");
+  pins.className = "annot-pins";
+  pageNotes[index] = { marks, ink, pins, surface };
+  return [marks, ink, pins, surface];
 }
 
 function loadNotes() {
   const saved = link?.annotations;
   notes = {
     highlights: Array.isArray(saved?.highlights) ? structuredClone(saved.highlights) : [],
-    strokes: Array.isArray(saved?.strokes) ? structuredClone(saved.strokes) : []
+    strokes: Array.isArray(saved?.strokes) ? structuredClone(saved.strokes) : [],
+    pins: Array.isArray(saved?.pins) ? structuredClone(saved.pins) : []
   };
   notesSaved = JSON.stringify(notes);
   boxes.forEach((_, index) => redrawNotes(index));
@@ -1033,6 +1048,20 @@ function redrawNotes(index) {
     return rect;
   })));
   layer.ink.replaceChildren(...notes.strokes.filter((item) => item.page === page).map(inkPath));
+  layer.pins.replaceChildren(...notes.pins.filter((item) => item.page === page).map(pinButton));
+  queueNotesList();
+}
+
+function pinButton(pin) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "pin";
+  button.dataset.id = pin.id;
+  button.style.cssText = `left: calc(var(--w) * ${pin.x}); top: calc(var(--w) * ${pin.y});`;
+  button.title = pin.text.slice(0, 120);
+  button.setAttribute("aria-label", `Note: ${pin.text.slice(0, 60)}`);
+  button.addEventListener("click", (event) => { event.stopPropagation(); openPinEditor(pin, button); });
+  return button;
 }
 
 function scheduleNotesSave() {
@@ -1069,6 +1098,8 @@ function undoNote() {
   if (action.type === "addHighlights") notes.highlights = take(notes.highlights, action.ids);
   else if (action.type === "addStroke") notes.strokes = take(notes.strokes, [action.id]);
   else if (action.type === "removeHighlight") { notes.highlights.push(action.item); pages.add(action.item.page); }
+  else if (action.type === "addPin") notes.pins = take(notes.pins, [action.id]);
+  else if (action.type === "removePin") { notes.pins.push(action.item); pages.add(action.item.page); }
   else if (action.type === "removeStrokes") { notes.strokes.push(...action.items); action.items.forEach((item) => pages.add(item.page)); }
   else if (action.type === "recolor") {
     const item = notes.highlights.find((entry) => entry.id === action.id);
@@ -1076,6 +1107,7 @@ function undoNote() {
   }
   pages.forEach((page) => redrawNotes(page - 1));
   hideMarkBar();
+  closePinEditor(true);
   scheduleNotesSave();
 }
 
@@ -1188,6 +1220,7 @@ nodes.markBar.addEventListener("click", (event) => {
 document.addEventListener("selectionchange", onSelectionChange);
 // A click on an existing highlight offers to recolour or remove it.
 nodes.pages.addEventListener("click", (event) => {
+  if (noteMode && getSelection().isCollapsed) { placePin(event); return; }
   if (drawMode || !getSelection().isCollapsed) return;
   const box = event.target.closest?.(".reader-page");
   const found = box ? highlightAt(box, event.clientX, event.clientY) : null;
@@ -1198,11 +1231,13 @@ nodes.pages.addEventListener("click", (event) => {
 });
 document.addEventListener("pointerdown", (event) => {
   if (!nodes.markBar.hidden && !event.target.closest("#markBar")) hideMarkBar();
+  if (!nodes.pinEditor.hidden && !event.target.closest("#pinEditor, .pin")) closePinEditor();
 }, { capture: true });
 
 // -- Pen --
 
 function setDrawMode(on) {
+  if (on) setNoteMode(false);
   drawMode = on;
   document.body.classList.toggle("is-drawing", on);
   nodes.drawBar.hidden = !on;
@@ -1310,26 +1345,213 @@ nodes.drawBar.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.target instanceof HTMLInputElement) return;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z" && pdfDoc) { event.preventDefault(); undoNote(); }
-  else if (event.key === "Escape") { if (drawMode) setDrawMode(false); else hideMarkBar(); }
+  if (event.key === "Escape") { if (drawMode) setDrawMode(false); else if (noteMode) setNoteMode(false); else hideMarkBar(); }
 });
+
+// -- Sticky notes --
+
+let noteMode = false;
+let pinTarget = null;
+let notesListFrame = 0;
+
+function setNoteMode(on) {
+  if (on) setDrawMode(false);
+  noteMode = on;
+  document.body.classList.toggle("is-noting", on);
+  nodes.noteToggle.setAttribute("aria-pressed", String(on));
+  if (on) { hideMarkBar(); getSelection().removeAllRanges(); }
+}
+
+function placePin(event) {
+  const box = event.target.closest?.(".reader-page");
+  const index = boxes.indexOf(box);
+  if (index < 0 || notes.pins.length >= TABORA_MAX_PINS) return;
+  const rect = box.getBoundingClientRect();
+  const pin = {
+    id: makeId("p"),
+    page: index + 1,
+    x: Math.round(clamp((event.clientX - rect.left) / rect.width, 0, 0.97) * 10000) / 10000,
+    y: Math.round(clamp((event.clientY - rect.top) / rect.width, 0, rect.height / rect.width - 0.03) * 10000) / 10000,
+    text: ""
+  };
+  notes.pins.push(pin);
+  pushUndo({ type: "addPin", id: pin.id });
+  redrawNotes(index);
+  setNoteMode(false);
+  openPinEditor(pin, pageNotes[index].pins.querySelector(`[data-id="${pin.id}"]`));
+}
+
+function openPinEditor(pin, anchor) {
+  if (pinTarget && pinTarget !== pin) closePinEditor();
+  pinTarget = pin;
+  hideMarkBar();
+  nodes.pinText.value = pin.text;
+  nodes.pinEditor.hidden = false;
+  const rect = anchor?.getBoundingClientRect() || { left: 200, right: 224, top: 200 };
+  const width = nodes.pinEditor.offsetWidth;
+  nodes.pinEditor.style.left = `${clamp(rect.right + 8, 8, window.innerWidth - width - 8)}px`;
+  nodes.pinEditor.style.top = `${clamp(rect.top - 8, 64, Math.max(64, window.innerHeight - nodes.pinEditor.offsetHeight - 8))}px`;
+  nodes.pinText.focus();
+}
+
+// An empty note is not kept. "discard" is used when the note itself was just undone.
+function closePinEditor(discard = false) {
+  const pin = pinTarget;
+  pinTarget = null;
+  nodes.pinEditor.hidden = true;
+  if (!pin || discard) return;
+  if (!pin.text.trim() && notes.pins.includes(pin)) {
+    notes.pins = notes.pins.filter((item) => item !== pin);
+    redrawNotes(pin.page - 1);
+    scheduleNotesSave();
+  }
+}
+
+function deletePin(pin) {
+  notes.pins = notes.pins.filter((item) => item !== pin);
+  pushUndo({ type: "removePin", item: pin });
+  redrawNotes(pin.page - 1);
+  scheduleNotesSave();
+}
+
+nodes.noteToggle.addEventListener("click", () => setNoteMode(!noteMode));
+nodes.pinText.addEventListener("input", () => {
+  if (!pinTarget) return;
+  pinTarget.text = nodes.pinText.value;
+  const button = pageNotes[pinTarget.page - 1]?.pins.querySelector(`[data-id="${pinTarget.id}"]`);
+  if (button) { button.title = pinTarget.text.slice(0, 120); button.setAttribute("aria-label", `Note: ${pinTarget.text.slice(0, 60)}`); }
+  scheduleNotesSave();
+  queueNotesList();
+});
+nodes.pinDone.addEventListener("click", () => closePinEditor());
+nodes.pinDelete.addEventListener("click", () => {
+  const pin = pinTarget;
+  pinTarget = null;
+  nodes.pinEditor.hidden = true;
+  if (pin && notes.pins.includes(pin)) deletePin(pin);
+});
+nodes.pinEditor.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.stopPropagation(); closePinEditor(); } });
+
+// -- The Notes tab: highlights, notes and drawings in page order --
+
+function queueNotesList() {
+  if (notesListFrame || nodes.notesList.hidden) return;
+  notesListFrame = requestAnimationFrame(() => { notesListFrame = 0; renderNotesList(); });
+}
+
+function noteRow(entry) {
+  const row = document.createElement("div");
+  row.className = "note-row";
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "note-open";
+  const dot = document.createElement("span");
+  const text = document.createElement("span");
+  text.className = "note-text";
+  const label = document.createElement("span");
+  const meta = document.createElement("small");
+  meta.textContent = `Page ${entry.page}`;
+  if (entry.kind === "highlight") {
+    dot.className = `note-dot dot-${entry.item.color}`;
+    label.textContent = entry.item.text || "Highlight";
+  } else if (entry.kind === "pin") {
+    dot.className = "note-dot dot-pin";
+    label.textContent = entry.item.text;
+  } else {
+    dot.className = "note-dot dot-pen";
+    label.textContent = entry.list.length === 1 ? "Drawing" : `Drawing (${entry.list.length} strokes)`;
+  }
+  text.append(label, meta);
+  open.append(dot, text);
+  open.addEventListener("click", () => {
+    restoreTarget = 0;
+    scrollToPage(entry.page);
+    const box = boxes[entry.page - 1];
+    nodes.scroll.scrollTop = Math.max(0, tops[entry.page - 1] + entry.y * box.offsetWidth - nodes.scroll.clientHeight / 3);
+  });
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "note-remove";
+  remove.textContent = "\u00D7";
+  remove.setAttribute("aria-label", "Remove");
+  remove.title = "Remove (Ctrl+Z brings it back)";
+  remove.addEventListener("click", () => {
+    if (entry.kind === "highlight") {
+      notes.highlights = notes.highlights.filter((item) => item !== entry.item);
+      pushUndo({ type: "removeHighlight", item: entry.item });
+      redrawNotes(entry.page - 1);
+      scheduleNotesSave();
+    } else if (entry.kind === "pin") {
+      if (pinTarget === entry.item) { pinTarget = null; nodes.pinEditor.hidden = true; }
+      deletePin(entry.item);
+    } else {
+      notes.strokes = notes.strokes.filter((item) => !entry.list.includes(item));
+      pushUndo({ type: "removeStrokes", items: entry.list });
+      redrawNotes(entry.page - 1);
+      scheduleNotesSave();
+    }
+  });
+  row.append(open, remove);
+  return row;
+}
+
+function renderNotesList() {
+  const entries = [];
+  for (const item of notes.highlights) entries.push({ kind: "highlight", page: item.page, y: item.rects[0][1], item });
+  for (const item of notes.pins) entries.push({ kind: "pin", page: item.page, y: item.y, item });
+  const drawn = new Map();
+  for (const stroke of notes.strokes) drawn.set(stroke.page, [...(drawn.get(stroke.page) || []), stroke]);
+  for (const [page, list] of drawn) entries.push({ kind: "drawing", page, y: Math.min(...list.map((stroke) => stroke.points[1])), list });
+  entries.sort((a, b) => a.page - b.page || a.y - b.y);
+  if (!entries.length) {
+    const hint = document.createElement("p");
+    hint.className = "notes-empty";
+    hint.textContent = "Highlights, notes and drawings you add appear here. Select text to highlight it, or use the note and pen buttons.";
+    nodes.notesList.replaceChildren(hint);
+    return;
+  }
+  nodes.notesList.replaceChildren(...entries.map(noteRow));
+}
 
 // Ctrl + wheel (also a trackpad pinch) and Ctrl + / Ctrl - zoom the PDF, not the browser page.
 let wheelFactor = 1;
 let wheelFrame = 0;
+let wheelPoint = { x: 0, y: 0 };
+
+// The page position under the pointer, so zooming can keep that spot under it.
+function zoomFocus(clientX, clientY) {
+  const area = nodes.scroll.getBoundingClientRect();
+  const offsetX = clientX - area.left;
+  const offsetY = clientY - area.top;
+  const contentY = nodes.scroll.scrollTop + offsetY;
+  let index = 0;
+  for (let at = 0; at < tops.length && tops[at] <= contentY; at += 1) index = at;
+  const box = boxes[index];
+  return { index, offsetX, offsetY, fromTop: (contentY - tops[index]) / (box.offsetHeight || 1), fromLeft: (nodes.scroll.scrollLeft + offsetX - box.offsetLeft) / (box.offsetWidth || 1) };
+}
+
+function restoreZoomFocus(focus) {
+  const box = boxes[focus.index];
+  nodes.scroll.scrollTop = tops[focus.index] + focus.fromTop * box.offsetHeight - focus.offsetY;
+  nodes.scroll.scrollLeft = box.offsetLeft + focus.fromLeft * box.offsetWidth - focus.offsetX;
+}
 const ctrlZoomOn = () => Boolean(pdfDoc) && settings?.readerCtrlWheelZoom !== false;
 document.addEventListener("wheel", (event) => {
   if (!event.ctrlKey || !ctrlZoomOn()) return;
   event.preventDefault();
+  wheelPoint = { x: event.clientX, y: event.clientY };
   wheelFactor *= Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.002));
   if (wheelFrame) return;
   wheelFrame = requestAnimationFrame(() => {
     wheelFrame = 0;
     const next = clamp(scale * wheelFactor, 0.25, 5);
     wheelFactor = 1;
-    if (Math.abs(next - scale) < 0.001) return;
+    if (Math.abs(next - scale) < 0.001 || !boxes.length) return;
+    const focus = zoomFocus(wheelPoint.x, wheelPoint.y);
     fitMode = false;
     scale = next;
     layout();
+    restoreZoomFocus(focus);
     scheduleSave();
   });
 }, { passive: false });
