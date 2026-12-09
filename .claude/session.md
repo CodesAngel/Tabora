@@ -102,3 +102,10 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - [ ] Test by hand: commit a bookmark import from the onboarding card (it asks for site access).
 - [ ] Test by hand: Link health against real sites, and fetching titles during import (only tested with fake fetch results).
 - [ ] Release 3.3.0 (bump `manifest.json`, date the CHANGELOG section).
+
+### PDF polish (branch `feature/pdf-polish`, not merged yet)
+- Smoke test theme step now waits for state instead of fixed 300 ms sleeps (5 of 5 runs pass; it failed 2 of 5 before).
+- Zoom saved per PDF in `link.pdf.zoom` (manual zoom only; fit width is not stored).
+- Reader text layer, selection, Ctrl+F search with marks and next/previous.
+- Online PDFs open in the reader after a per-site optional permission.
+- Left: merge, then release 3.3.0 (version bump, date the CHANGELOG section, tag).

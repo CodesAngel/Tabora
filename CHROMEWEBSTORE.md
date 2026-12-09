@@ -68,7 +68,7 @@ English
 | `search` | permissions | Sends the text typed in Tabora's search box to the user's default search engine, only when the user chooses "Search the web" or presses Shift+Enter. |
 | `bookmarks` | optional_permissions | Imports browser bookmarks only after the user selects Browser bookmarks and approves access. |
 | `file:///*` | optional_host_permissions | Lets the PDF reader read a PDF the user saved from their computer, only after the user allows it the first time they open one. The file is read in the browser, never uploaded; only the page number and page count are stored. |
-| `http://*/*`, `https://*/*` | optional_host_permissions | Checks saved links and fetches title, description, and favicon metadata during user-initiated link saves or imports only after the user allows one-time optional site access in Chrome. |
+| `http://*/*`, `https://*/*` | optional_host_permissions | Checks saved links and fetches title, description, and favicon metadata during user-initiated link saves or imports only after the user allows one-time optional site access in Chrome. It also lets the PDF reader download an online PDF the user saved, one website at a time, when the user allows that website. The file is not stored; only the page number and page count are. |
 
 ## Privacy & Data Use
 
