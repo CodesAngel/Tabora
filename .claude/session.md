@@ -86,7 +86,16 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - `normalizeUrl` accepts `C:\x.pdf`, UNC paths and `file:///…pdf` only (`normalizeLocalPdf`); other local files are refused. `isLocalPdfUrl`, `isPdfUrl`, `linkOpenUrl` (adds `#page=N`), `linkSubtitle`, `defaultLinkTitle`, `invalidLinkMessage` live in `shared.js`.
 - `link.pdf = { page }` is optional. The link dialog has a "Resume at page" field (`#linkPdfField`). Local PDFs get a PDF icon, skip metadata fetch and Link health, and are left out of shared boards and Rooms.
 - Smoke test saves a PDF through the dialog and checks the opened tab ends in `#page=3`. Passes on Edge and on Brave (throwaway profile, `--load-extension` still works there).
-- **Step 2 not started:** built-in reader with pdf.js and automatic resume. Needs a spike first: can a Tabora page read a local file in Brave (file picker handle in IndexedDB, or `file://` fetch)? Plan: vendor pdf.js in `vendor/pdfjs/`, `reader.html` + `reader.js`, save `pdf.page` and `pdf.pages` on scroll and `pagehide`.
+- Step 1 merged (PR #1).
+
+### Local PDF reader, step 2 (branch `feature/pdf-reader`, in CHANGELOG [Unreleased])
+- Spike on Brave: `showOpenFilePicker` does not exist (no saved file handles). A Tabora page can `fetch("file:///…")` once the optional `file:///*` permission is granted (and "Allow access to file URLs" is on). So: read by path; if that fails, a prompt offers Allow, extension settings, or Choose the file (`<input type=file>`, also drag and drop).
+- `reader.html/js/css` draw the pages with vendored pdf.js 6.5.438 (`vendor/pdfjs/`, 3.9 MB, no CMaps). Lazy canvas render around the viewport, zoom steps, fit width (capped at 1000 px), page box, password prompt.
+- Progress: `link.pdf = { page?, pages? }`, saved 500 ms after the page changes and on `pagehide` via `setLinkPdfProgress`. Skipped in private mode. Setting `openPdfsInReader` (default on). Local PDFs only; online PDFs still open in the browser viewer at `#page=N`.
+- Restore: `restoreTarget` keeps scrolling back to the saved page until you scroll, click or press a key. The first layout is skipped while the tab has no width; a `ResizeObserver` lays out once it is shown.
+- Card shows "Page 42 of 300" and a `.pdf-progress` bar; the Recently opened chip adds "· p. 42".
+- Smoke test covers: render, save page 4, card text and bar, reopen on page 4, missing file prompt, picking the file. Passes on Brave. The theme step of the smoke test is intermittently flaky on the original code too.
+- **Not done:** text selection and search in the reader, online PDFs in the reader, saved zoom, CMaps for non-embedded CJK fonts. Firefox by hand.
 
 ### Open questions and follow-ups
 - [ ] Test by hand in **Firefox**: favicon fallback, `search.search` fallback, and the new popup.

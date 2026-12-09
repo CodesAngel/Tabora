@@ -40,13 +40,33 @@ class CdpClient {
     return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
   }
 
-  async evaluate(expression) {
-    const result = await this.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  async evaluate(expression, { userGesture = false } = {}) {
+    const result = await this.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
     return result.result.value;
   }
 
   close() { this.socket.close(); }
+}
+
+// A small valid PDF: one line of text per page, with a correct cross-reference table.
+function makePdf(count) {
+  const objects = [null, "<</Type/Catalog/Pages 2 0 R>>", `<</Type/Pages/Count ${count}/Kids[${Array.from({ length: count }, (_, index) => `${4 + index * 2} 0 R`).join(" ")}]>>`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+  for (let index = 0; index < count; index += 1) {
+    const content = `BT /F1 48 Tf 40 200 Td (Page ${index + 1}) Tj ET`;
+    objects[4 + index * 2] = `<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5 + index * 2} 0 R>>`;
+    objects[5 + index * 2] = `<</Length ${content.length}>>\nstream\n${content}\nendstream`;
+  }
+  let body = "%PDF-1.4\n";
+  const offsets = [];
+  for (let number = 1; number < objects.length; number += 1) {
+    offsets[number] = body.length;
+    body += `${number} 0 obj\n${objects[number]}\nendobj\n`;
+  }
+  const xref = body.length;
+  body += `xref\n0 ${objects.length}\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}`;
+  body += `trailer<</Size ${objects.length}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, "latin1");
 }
 
 async function waitForTargets() {
@@ -85,16 +105,17 @@ async function waitForTargets() {
   assert.equal(manifest.manifest_version, 3);
   assert.ok(!manifest.permissions.includes("alarms"));
   assert.equal(manifest.host_permissions, undefined);
-  assert.deepEqual(manifest.optional_host_permissions, ["http://*/*", "https://*/*"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["http://*/*", "https://*/*", "file:///*"]);
 
   // Local PDFs: saved from a path through the real dialog, and opened at the saved page.
   const pdfPath = path.join(os.tmpdir(), "tabora-smoke-fixture.pdf");
-  fs.writeFileSync(pdfPath, "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 3/Kids[3 0 R 4 0 R 5 0 R]>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n4 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n5 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%EOF\n");
+  fs.writeFileSync(pdfPath, makePdf(5));
   const pdfUrl = `file:///${pdfPath.replace(/\\/g, "/")}`;
   const pdfFlow = await client.evaluate(`(async () => {
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const previousNewTab = (await getTaboraState()).settings.openLinksInNewTab;
     await setSetting("openLinksInNewTab", true);
+    await setSetting("openPdfsInReader", false);
     await updateTaboraState((state) => { state.boards = []; });
     const board = (await addBoard(activePage().id, "PDF board")).result;
     await refresh();
@@ -134,10 +155,101 @@ async function waitForTargets() {
   assert.ok(openedPdf, `no tab opened for the PDF: ${openedTargets.map((item) => item.url).join(", ")}`);
   assert.equal(openedPdf.url, `${pdfUrl}#page=3`);
   await fetch(`http://127.0.0.1:${port}/json/close/${openedPdf.id}`);
-  fs.rmSync(pdfPath, { force: true });
   // The PDF opened as the active tab; a background tab throttles the timers the later steps wait on.
   await client.send("Page.bringToFront");
   await new Promise((resolve) => setTimeout(resolve, 500));
+
+  // Tabora's reader: draws the pages, saves the page you reach, and reopens there.
+  const readerSetup = await client.evaluate(`(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    await setSetting("openPdfsInReader", true);
+    await setSetting("openLinksInNewTab", true);
+    await updateTaboraState((state) => { state.boards = []; });
+    const board = (await addBoard(activePage().id, "Reader board")).result;
+    const link = (await addLink(board.id, { url: ${JSON.stringify(pdfPath)} })).result;
+    const gone = (await addLink(board.id, { url: "C:\\\\Tabora-smoke-missing\\\\gone.pdf" })).result;
+    await refresh();
+    await wait(200);
+    const granted = await chrome.permissions.request({ origins: ["file:///*"] });
+    return { linkId: link.id, goneId: gone.id, granted };
+  })()`, { userGesture: true });
+  assert.equal(readerSetup.granted, true, "the file permission was not granted");
+
+  async function attachReader(linkId) {
+    const match = `reader.html?link=${linkId}`;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const list = await fetch(`http://127.0.0.1:${port}/json/list`).then((response) => response.json());
+      const found = list.find((item) => item.type === "page" && item.url.includes(match));
+      if (found) {
+        const reader = new CdpClient(found.webSocketDebuggerUrl);
+        await reader.connect();
+        await reader.send("Runtime.enable");
+        await reader.send("Page.enable");
+        // A tab opened over CDP has no size until it is brought to the front.
+        await reader.send("Page.bringToFront");
+        return { reader, id: found.id };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    throw new Error(`no reader tab opened for ${linkId}`);
+  }
+  async function waitFor(target, expression, label) {
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      if (await target.evaluate(expression).catch(() => false)) return;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    throw new Error(`timed out waiting for ${label}`);
+  }
+  async function closeReader(opened) {
+    opened.reader.close();
+    await fetch(`http://127.0.0.1:${port}/json/close/${opened.id}`);
+    await client.send("Page.bringToFront");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  const openCard = (linkId) => client.evaluate(`document.querySelector('[data-open-link="${linkId}"]').click()`);
+  const pageHasInk = `(() => { const c = document.querySelector(".reader-page canvas"); if (!c) return false; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 80 && d[i + 3] > 0) return true; return false; })()`;
+
+  // First read: pages draw, and moving to page 4 is saved with the page count.
+  await openCard(readerSetup.linkId);
+  const firstRead = await attachReader(readerSetup.linkId);
+  await waitFor(firstRead.reader, pageHasInk, "the first page to draw");
+  const readerInfo = await firstRead.reader.evaluate(`({ controls: !document.getElementById("readerControls").hidden, total: document.getElementById("pageTotal").textContent, pages: document.querySelectorAll(".reader-page").length, title: document.title })`);
+  assert.deepEqual(readerInfo, { controls: true, total: "/ 5", pages: 5, title: "tabora-smoke-fixture · Tabora" });
+  await firstRead.reader.evaluate(`(() => { const input = document.getElementById("pageInput"); input.value = "4"; input.dispatchEvent(new Event("change")); })()`);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const savedProgress = await client.evaluate(`(async () => { const link = (await getTaboraState()).boards[0].links[0]; return { ...link.pdf }; })()`);
+  assert.deepEqual(savedProgress, { pages: 5, page: 4 });
+  await closeReader(firstRead);
+  const progressCard = await client.evaluate(`(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const row = document.querySelector('.bookmark-row[data-link-id="${readerSetup.linkId}"]');
+    return { detail: row.querySelector("small").textContent, barWidth: row.querySelector(".pdf-progress i")?.style.width };
+  })()`);
+  assert.deepEqual(progressCard, { detail: "Local PDF · Page 4 of 5", barWidth: "80%" });
+
+  // Second read: it reopens on page 4, with that page drawn.
+  await openCard(readerSetup.linkId);
+  const secondRead = await attachReader(readerSetup.linkId);
+  await waitFor(secondRead.reader, `Boolean(document.querySelectorAll(".reader-page")[3]?.querySelector("canvas"))`, "page 4 to draw");
+  const resumed = await secondRead.reader.evaluate(`({ page: document.getElementById("pageInput").value, scrolled: document.getElementById("readerScroll").scrollTop > 100 })`);
+  assert.deepEqual(resumed, { page: "4", scrolled: true });
+  await closeReader(secondRead);
+
+  // A missing file asks for the file again; picking it opens it with the same saved link.
+  await openCard(readerSetup.goneId);
+  const missing = await attachReader(readerSetup.goneId);
+  await waitFor(missing.reader, `!document.getElementById("readerPrompt").hidden && document.getElementById("promptTitle").textContent !== ""`, "the missing-file prompt");
+  const prompt = await missing.reader.evaluate(`({ title: document.getElementById("promptTitle").textContent, buttons: [...document.querySelectorAll("#promptActions button")].map((button) => button.textContent) })`);
+  assert.deepEqual(prompt, { title: "Could not read the file", buttons: ["Choose the file…", "Open in browser viewer"] });
+  await missing.reader.send("DOM.enable");
+  const documentNode = await missing.reader.send("DOM.getDocument");
+  const fileInput = await missing.reader.send("DOM.querySelector", { nodeId: documentNode.root.nodeId, selector: "#fileInput" });
+  await missing.reader.send("DOM.setFileInputFiles", { nodeId: fileInput.nodeId, files: [pdfPath] });
+  await waitFor(missing.reader, pageHasInk, "the picked file to draw");
+  assert.equal(await missing.reader.evaluate(`document.getElementById("pageTotal").textContent`), "/ 5");
+  await closeReader(missing);
+  await client.evaluate(`(async () => { await setSetting("openLinksInNewTab", false); })()`);
+  fs.rmSync(pdfPath, { force: true });
 
   const tour = await client.evaluate(`(async () => {
     await updateTaboraState((state) => {

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tabora Reader</title>
+    <link rel="stylesheet" href="reader.css">
+  </head>
+  <body class="reader-body">
+    <header class="reader-bar">
+      <img class="reader-brand" src="icons/tabora-32.png" width="24" height="24" alt="">
+      <strong id="readerTitle" class="reader-title">Tabora Reader</strong>
+      <div class="reader-controls" id="readerControls" hidden>
+        <button id="prevPage" class="reader-button" type="button" aria-label="Previous page" title="Previous page">&lsaquo;</button>
+        <input id="pageInput" class="reader-page-input" type="number" min="1" value="1" aria-label="Page number">
+        <span id="pageTotal" class="reader-page-total">/ 0</span>
+        <button id="nextPage" class="reader-button" type="button" aria-label="Next page" title="Next page">&rsaquo;</button>
+        <span class="reader-divider" aria-hidden="true"></span>
+        <button id="zoomOut" class="reader-button" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+        <span id="zoomLabel" class="reader-zoom-label">100%</span>
+        <button id="zoomIn" class="reader-button" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="fitWidth" class="reader-button reader-text-button" type="button">Fit width</button>
+        <span class="reader-divider" aria-hidden="true"></span>
+        <button id="openInBrowser" class="reader-button reader-text-button" type="button" title="Open in the browser's own PDF viewer">Browser viewer</button>
+      </div>
+    </header>
+    <main id="readerScroll" class="reader-scroll" tabindex="0">
+      <div id="readerPages" class="reader-pages"></div>
+      <section id="readerPrompt" class="reader-prompt" hidden aria-live="polite">
+        <h1 id="promptTitle"></h1>
+        <p id="promptText"></p>
+        <form id="passwordForm" class="reader-password" hidden>
+          <input id="passwordInput" type="password" autocomplete="off" aria-label="PDF password" placeholder="Password">
+          <button class="reader-button reader-primary" type="submit">Unlock</button>
+        </form>
+        <div id="promptActions" class="reader-actions"></div>
+      </section>
+    </main>
+    <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+    <script src="shared.js"></script>
+    <script src="reader.js"></script>
+  </body>
+</html>

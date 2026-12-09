@@ -48,7 +48,8 @@
 - **Recently opened** links sit in a row above your boards (you can hide it in *Settings → Appearance*).
 - **Tips** point out one feature at a time, such as search, the popup or page shortcuts, and stop once you have used it or dismissed it (you can turn them off in *Settings → Appearance*).
 - **Real site icons** in Chromium browsers, read from the browser's own icon cache: no network request and no site-access prompt. Sites the browser has never visited keep a letter tile.
-- **PDF files from your computer.** Paste a path such as `C:\docs\book.pdf` to save it. Only `.pdf` files are accepted. Set *Resume at page* on a PDF link and it opens at that page. Local paths are never shared in boards or Rooms.
+- **PDF files from your computer.** Paste a path such as `C:\docs\book.pdf` to save it. Only `.pdf` files are accepted. Local paths are never shared in boards or Rooms.
+- **PDF reader that remembers your page.** A saved PDF opens in Tabora's own reader. It saves the page you reach as you read, shows "Page 42 of 300" and a progress bar on the bookmark, and reopens on that page. The first time, your browser asks whether Tabora may read local files. If it cannot read the file (moved, or file access is off), you can pick the file again. You can turn the reader off in *Settings*; the browser's own viewer then opens the PDF at the page you set under *Resume at page*. Only the page number and page count are stored, never the file.
 - **Link health check** finds links that are broken or have moved, and updates moved ones in one click.
 
 ### Make it yours
@@ -140,6 +141,7 @@ Tabora has no account, no server and no analytics.
 | `search` | Hand a search to your default search engine when you choose "Search the web". |
 | `bookmarks` *(optional)* | Import browser bookmarks, requested only when you choose to. |
 | `http://*/*`, `https://*/*` *(optional)* | Fetch link details and check link health, requested only when first needed. |
+| `file:///*` *(optional)* | Let the PDF reader read a PDF you saved from your computer. Requested the first time you open one. |
 
 ## Your data
 
@@ -174,6 +176,8 @@ tabora/
 ├── features.js         Workspace tools: overview, recent activity, link health, Smart Organize,
 │                       moods, vaults, rooms
 ├── popup.html/js       The toolbar popup
+├── reader.html/js/css  The PDF reader that remembers your page
+├── vendor/pdfjs/       pdf.js 6.5.438 (Apache-2.0), unmodified; see vendor/pdfjs/README.txt
 ├── styles.css          Styles for the dashboard and popup
 ├── assets/             Wallpapers, thumbnails and the bundled font
 ├── icons/              Extension icons
@@ -213,7 +217,7 @@ node tests/browser-smoke.js
   schemaVersion: 4,
   pages: [],           // { id, name, order, protected }
   boards: [],          // { id, pageId, name, column, columnOrder, color, icon, size, pinned, lastUsedAt, links: [] }
-                       // link: { id, title, url, favIconUrl, note, order, createdAt, pdf?: { page } }
+                       // link: { id, title, url, favIconUrl, note, order, createdAt, pdf?: { page?, pages? } }
   trash: [],           // { id, type: "board" | "link", value, deletedAt, ... }
   recentlyOpened: [],  // the latest 50 opened links
   moods: [],           // saved page, theme and wallpaper combinations

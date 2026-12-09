@@ -140,6 +140,7 @@ function createDefaultState() {
       activeMoodId: "",
       onboardingComplete: false,
       showRecentlyOpened: true,
+      openPdfsInReader: true,
       lastSaveBoardId: "",
       showHints: true,
       hintsSeen: []
@@ -163,8 +164,8 @@ function normalizeState(value) {
     board.links = Array.isArray(board.links) ? board.links : [];
     for (const link of board.links) {
       link.health = link.health && typeof link.health === "object" ? link.health : null;
-      const pdfPage = isPdfUrl(link.url) ? cleanPdfPage(link.pdf?.page) : 0;
-      if (pdfPage) link.pdf = { page: pdfPage };
+      const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(link.pdf?.page, link.pdf?.pages) : null;
+      if (pdfInfo) link.pdf = pdfInfo;
       else delete link.pdf;
       if (!isValidTimestamp(link.createdAt)) {
         const fromId = timestampFromId(link.id);
@@ -385,16 +386,43 @@ function isPdfUrl(value) {
   }
 }
 
+// Page 1 is the start of the file, so it is never stored as a resume point.
 function cleanPdfPage(value) {
   const page = Math.floor(Number(value));
   return Number.isFinite(page) && page > 1 ? Math.min(page, TABORA_MAX_PDF_PAGE) : 0;
 }
 
-// The browser's PDF viewer opens at the page given in the address fragment.
-function linkOpenUrl(link) {
+function cleanPdfPageCount(value) {
+  const pages = Math.floor(Number(value));
+  return Number.isFinite(pages) && pages >= 1 ? Math.min(pages, TABORA_MAX_PDF_PAGE) : 0;
+}
+
+// link.pdf = { page?, pages? }: where to resume, and how long the file is.
+function cleanPdfInfo(page, pages) {
+  const resume = cleanPdfPage(page);
+  const count = cleanPdfPageCount(pages);
+  const info = {};
+  if (count) info.pages = count;
+  if (resume && (!count || resume <= count)) info.page = resume;
+  return info.page || info.pages ? info : null;
+}
+
+function readerUrl(link) {
+  return taboraApi.runtime.getURL(`reader.html?link=${encodeURIComponent(link.id)}`);
+}
+
+// Local PDFs open in Tabora's reader when it is on; any PDF otherwise opens in the browser's viewer at the saved page.
+function linkOpenUrl(link, useReader = false) {
   const url = normalizeUrl(link?.url);
+  if (url && useReader && isLocalPdfUrl(url) && link.id) return readerUrl(link);
   const page = url && isPdfUrl(url) ? cleanPdfPage(link.pdf?.page) : 0;
   return page ? `${url}#page=${page}` : url;
+}
+
+function pdfProgressPercent(link) {
+  const page = cleanPdfPage(link?.pdf?.page);
+  const pages = cleanPdfPageCount(link?.pdf?.pages);
+  return page && pages ? Math.min(100, Math.round((page / pages) * 100)) : 0;
 }
 
 function localPdfTitle(url) {
@@ -412,8 +440,10 @@ function defaultLinkTitle(url) {
 function linkSubtitle(link) {
   if (link.note) return link.note;
   const page = isPdfUrl(link.url) ? cleanPdfPage(link.pdf?.page) : 0;
+  const pages = isPdfUrl(link.url) ? cleanPdfPageCount(link.pdf?.pages) : 0;
   const base = getDomain(link.url);
-  return page ? `${base} · Page ${page}` : base;
+  if (page) return pages ? `${base} · Page ${page} of ${pages}` : `${base} · Page ${page}`;
+  return pages ? `${base} · ${pages} pages` : base;
 }
 
 function invalidLinkMessage(value) {
@@ -897,8 +927,8 @@ async function addLink(boardId, values) {
       order: board.links.length,
       createdAt: Date.now()
     };
-    const pdfPage = isPdfUrl(url) ? cleanPdfPage(values.pdfPage) : 0;
-    if (pdfPage) link.pdf = { page: pdfPage };
+    const pdfInfo = isPdfUrl(url) ? cleanPdfInfo(values.pdfPage, 0) : null;
+    if (pdfInfo) link.pdf = pdfInfo;
     board.links.push(link);
     board.lastUsedAt = Date.now();
     return link;
@@ -917,8 +947,19 @@ async function updateLink(boardId, linkId, values) {
     link.title = cleanName(values.title, link.title);
     link.note = String(values.note || "").trim().slice(0, 2000);
     if (Object.hasOwn(values, "favIconUrl")) link.favIconUrl = safeFavIconUrl(values.favIconUrl);
-    const pdfPage = isPdfUrl(link.url) ? cleanPdfPage(Object.hasOwn(values, "pdfPage") ? values.pdfPage : link.pdf?.page) : 0;
-    if (pdfPage) link.pdf = { page: pdfPage };
+    const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(Object.hasOwn(values, "pdfPage") ? values.pdfPage : link.pdf?.page, link.pdf?.pages) : null;
+    if (pdfInfo) link.pdf = pdfInfo;
+    else delete link.pdf;
+  });
+}
+
+// The reader calls this as you read. Page 1 clears the resume point but keeps the page count.
+async function setLinkPdfProgress(linkId, page, pages) {
+  return updateTaboraState((state) => {
+    const link = state.boards.flatMap((board) => board.links).find((item) => item.id === linkId);
+    if (!link || !isPdfUrl(link.url)) return;
+    const info = cleanPdfInfo(page, pages);
+    if (info) link.pdf = info;
     else delete link.pdf;
   });
 }
@@ -1095,7 +1136,8 @@ async function saveCurrentWindowAsBoard(pageId, name) {
 }
 
 async function openLinks(links, incognito = false) {
-  const urls = links.map(linkOpenUrl).filter(Boolean);
+  const useReader = !incognito && (await getTaboraState()).settings.openPdfsInReader !== false;
+  const urls = links.map((link) => linkOpenUrl(link, useReader)).filter(Boolean);
   if (!urls.length) return;
   if (incognito) {
     await taboraApi.windows.create({ url: urls, incognito: true, focused: true });
