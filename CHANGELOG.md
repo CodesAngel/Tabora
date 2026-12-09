@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-09
+
 ### Added
 
 - **Page previews and contents in the PDF reader.** The new *Pages* button opens a side panel with small previews of every page (the current one is outlined; click one to go there) and, when the PDF has a table of contents, a *Contents* tab with its chapters and sections. The panel stays open or closed the way you left it.
@@ -187,7 +189,8 @@ A reliability, privacy and polish release, based on a full code audit. It also b
 
 - First version of Tabora.
 
-[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.3.0...HEAD
+[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/mehmoodulhaq570/tabora/releases/tag/v3.2.0
 [3.1.0]: https://github.com/mehmoodulhaq570/tabora/releases/tag/v3.1.0

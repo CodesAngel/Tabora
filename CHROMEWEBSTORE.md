@@ -122,6 +122,7 @@ Tabora's Manifest V3 package is compatible with Chrome, Microsoft Edge, Brave, O
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 3.4.0 | 2026-12-09 | PDF reader tools: page previews, table of contents, fit page, highlights, pen, Ctrl+scroll zoom, sharper pages, no page-1 flash when reopening. No new permissions | Draft |
 | 3.3.0 | 2026-12-09 | PDF release: save local and online PDFs, built-in reader that remembers your page and zoom, text selection and search, save dates on links, search across pages, tips. Adds optional `file:///*` and per-site host permissions | Draft |
 | 3.2.0 | 2026-11-06 | Reliability, privacy and polish release: real site icons, header search, keyboard shortcuts, current-tab-first popup, backup restore, password-protected rooms, serialized saves (no lost data), stronger vault encryption. Adds `unlimitedStorage`, `favicon` and `search` permissions | Draft |
 | 3.1.0 | 2026-09-15 | Added selective bookmark importing, portable page and board sharing, expanded browser compatibility, improved link details and onboarding, and a 60-wallpaper dark/light collection | Draft |
