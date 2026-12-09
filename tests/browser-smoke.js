@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
 const port = Number(process.env.TABORA_DEBUG_PORT || 9333);
 const screenshotPath = process.env.TABORA_SCREENSHOT || "";
@@ -84,6 +86,58 @@ async function waitForTargets() {
   assert.ok(!manifest.permissions.includes("alarms"));
   assert.equal(manifest.host_permissions, undefined);
   assert.deepEqual(manifest.optional_host_permissions, ["http://*/*", "https://*/*"]);
+
+  // Local PDFs: saved from a path through the real dialog, and opened at the saved page.
+  const pdfPath = path.join(os.tmpdir(), "tabora-smoke-fixture.pdf");
+  fs.writeFileSync(pdfPath, "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 3/Kids[3 0 R 4 0 R 5 0 R]>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n4 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n5 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%EOF\n");
+  const pdfUrl = `file:///${pdfPath.replace(/\\/g, "/")}`;
+  const pdfFlow = await client.evaluate(`(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const previousNewTab = (await getTaboraState()).settings.openLinksInNewTab;
+    await setSetting("openLinksInNewTab", true);
+    await updateTaboraState((state) => { state.boards = []; });
+    const board = (await addBoard(activePage().id, "PDF board")).result;
+    await refresh();
+    const submit = async (value, page) => {
+      openLinkDialog(board.id);
+      nodes.linkUrl.value = value;
+      nodes.linkUrl.dispatchEvent(new Event("input"));
+      const fieldShown = !nodes.linkPdfField.hidden;
+      nodes.linkPdfPage.value = page;
+      nodes.linkForm.requestSubmit();
+      await wait(500);
+      return fieldShown;
+    };
+    const rejectedFieldShown = await submit("C:\\\\docs\\\\notes.txt", "");
+    const afterReject = { links: (await getTaboraState()).boards[0].links.length, dialogOpen: nodes.linkDialog.open };
+    nodes.linkDialog.close();
+    const fieldShown = await submit(${JSON.stringify(pdfPath)}, "3");
+    const link = (await getTaboraState()).boards[0].links[0];
+    await refresh();
+    await wait(200);
+    const row = document.querySelector(".bookmark-row");
+    const card = { title: row.querySelector("strong").textContent, detail: row.querySelector("small").textContent, pdfIcon: Boolean(row.querySelector(".favicon.pdf-icon")) };
+    row.querySelector("[data-open-link]").click();
+    await wait(1500);
+    await setSetting("openLinksInNewTab", previousNewTab);
+    return { rejectedFieldShown, afterReject, fieldShown, link: { url: link.url, page: link.pdf?.page, title: link.title }, card };
+  })()`);
+  assert.equal(pdfFlow.rejectedFieldShown, false);
+  assert.deepEqual(pdfFlow.afterReject, { links: 0, dialogOpen: true });
+  assert.equal(pdfFlow.fieldShown, true);
+  assert.equal(pdfFlow.link.url, pdfUrl);
+  assert.equal(pdfFlow.link.page, 3);
+  assert.equal(pdfFlow.link.title, "tabora-smoke-fixture");
+  assert.deepEqual(pdfFlow.card, { title: "tabora-smoke-fixture", detail: "Local PDF · Page 3", pdfIcon: true });
+  const openedTargets = await fetch(`http://127.0.0.1:${port}/json/list`).then((response) => response.json());
+  const openedPdf = openedTargets.find((item) => item.type === "page" && item.url.startsWith(pdfUrl));
+  assert.ok(openedPdf, `no tab opened for the PDF: ${openedTargets.map((item) => item.url).join(", ")}`);
+  assert.equal(openedPdf.url, `${pdfUrl}#page=3`);
+  await fetch(`http://127.0.0.1:${port}/json/close/${openedPdf.id}`);
+  fs.rmSync(pdfPath, { force: true });
+  // The PDF opened as the active tab; a background tab throttles the timers the later steps wait on.
+  await client.send("Page.bringToFront");
+  await new Promise((resolve) => setTimeout(resolve, 500));
 
   const tour = await client.evaluate(`(async () => {
     await updateTaboraState((state) => {

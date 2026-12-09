@@ -34,7 +34,7 @@ const navigator = {
 
 const context = vm.createContext({ chrome, navigator, console, structuredClone, URL, setTimeout, clearTimeout });
 const source = `${fs.readFileSync("shared.js", "utf8")}
-globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl };`;
+globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain };`;
 vm.runInContext(source, context);
 
 (async () => {
@@ -241,6 +241,49 @@ vm.runInContext(source, context);
   assert.equal(url("https://not a url"), "");
   assert.equal(url("javascript:alert(1)"), "");
   assert.equal(url("mailto:a@example.com"), "");
+
+  // Only PDF files can be saved from this computer.
+  assert.equal(url("C:\\docs\\book.pdf"), "file:///C:/docs/book.pdf");
+  assert.equal(url("c:/docs/Book.PDF"), "file:///C:/docs/Book.PDF");
+  assert.equal(url('"C:\\My Docs\\a b#1.pdf"'), "file:///C:/My%20Docs/a%20b%231.pdf");
+  assert.equal(url("C:\\docs\\książka.pdf"), "file:///C:/docs/ksi%C4%85%C5%BCka.pdf");
+  assert.equal(url("\\\\server\\share\\a.pdf"), "file://server/share/a.pdf");
+  assert.equal(url("file:///C:/docs/a.pdf#page=4"), "file:///C:/docs/a.pdf");
+  assert.equal(url("file:///c:/docs/a.pdf"), "file:///C:/docs/a.pdf");
+  assert.equal(url("C:\\docs\\notes.txt"), "");
+  assert.equal(url("C:\\docs\\"), "");
+  assert.equal(url("C:\\docs\\.pdf"), "");
+  assert.equal(url("C:\\docs\\a.pdf.exe"), "");
+  assert.equal(url("file:///C:/docs/a.html"), "");
+  assert.equal(url("file:///C:/docs%2Fa.pdf"), "");
+  assert.equal(url("\\\\server\\a.pdf"), "");
+  assert.equal(url("docs\\a.pdf"), "");
+  assert.equal(url("https://example.com/a.pdf"), "https://example.com/a.pdf");
+  assert.equal(api.getDomain("file:///C:/docs/a.pdf"), "Local PDF");
+  assert.equal(api.defaultLinkTitle("file:///C:/docs/My%20Book.pdf"), "My Book");
+
+  // A saved PDF keeps its page, opens at it, and a bad page is dropped.
+  const pdfBoard = (await api.addBoard("home", "PDFs")).result;
+  const pdfLink = (await api.addLink(pdfBoard.id, { url: "C:\\docs\\book.pdf", pdfPage: "42" })).result;
+  assert.equal(pdfLink.title, "book");
+  assert.deepEqual({ ...pdfLink.pdf }, { page: 42 });
+  assert.equal(api.linkOpenUrl(pdfLink), "file:///C:/docs/book.pdf#page=42");
+  assert.equal((await api.addLink(pdfBoard.id, { url: "C:\\docs\\notes.txt" })).result, null);
+  await api.updateLink(pdfBoard.id, pdfLink.id, { title: "book", url: pdfLink.url, note: "", pdfPage: "1" });
+  let pdfState = await api.getTaboraState();
+  let savedPdf = pdfState.boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === pdfLink.id);
+  assert.equal(savedPdf.pdf, undefined);
+  assert.equal(api.linkOpenUrl(savedPdf), "file:///C:/docs/book.pdf");
+  await api.updateLink(pdfBoard.id, pdfLink.id, { title: "book", url: "https://example.com/page", note: "", pdfPage: "9" });
+  pdfState = await api.getTaboraState();
+  savedPdf = pdfState.boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === pdfLink.id);
+  assert.equal(savedPdf.pdf, undefined);
+
+  // Local paths never go into a shared package.
+  await api.addLink(pdfBoard.id, { url: "C:\\docs\\private.pdf" });
+  await api.addLink(pdfBoard.id, { url: "https://example.com/public" });
+  const sharedBoard = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id);
+  assert.ok(!JSON.stringify(api.createTaboraBoardPackage(sharedBoard)).includes("file:"));
 
   console.log("shared state tests passed");
 })().catch((error) => {

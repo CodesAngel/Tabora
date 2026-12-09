@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Links remember when they were saved.** New links record a `createdAt` time. Links saved before this release get theirs from their ID, which has always contained the save time, so nothing is guessed. The popup's "already saved" notice now says when: "On Home · saved 3 days ago."
+- **Local PDF files.** You can save a PDF from your computer by pasting its path (`C:\docs\book.pdf`, a network path or a `file:///` address, with or without the quotes Explorer adds). Only `.pdf` files are accepted; any other file is refused. The link shows a PDF icon and takes its title from the file name. A *Resume at page* field (also available for online PDFs) opens the PDF at that page. Local paths are never put into shared boards or Rooms, and Link health skips them.
 - **Tips.** After onboarding, a single line under the header points out one feature at a time: search, the popup, page shortcuts, Settings → Tools and the shortcuts list. A tip goes away once you use its feature or dismiss it, and *Settings → Appearance → Show tips* turns them off.
 
 ### Changed
