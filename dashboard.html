@@ -190,34 +190,56 @@
         <aside class="settings-sidebar">
           <h2 id="settingsDialogTitle">Settings</h2>
           <nav aria-label="Settings sections">
-            <button class="settings-nav-button active" type="button" data-settings-view="general"><svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"></path></svg>General</button>
-            <button class="settings-nav-button" type="button" data-settings-view="tools"><svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 14 8.5 19.5 10.5 14 12.5 12 18 10 12.5 4.5 10.5 10 8.5 12 3Z"></path></svg>Tools</button>
-            <button class="settings-nav-button" type="button" data-settings-view="account"><svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M5 21a7 7 0 0 1 14 0"></path></svg>Account</button>
-            <button class="settings-nav-button" type="button" data-settings-view="support"><svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle><path d="m5.6 5.6 4.3 4.3M14.1 14.1l4.3 4.3M18.4 5.6l-4.3 4.3M9.9 14.1l-4.3 4.3"></path></svg>Support</button>
+            <button class="settings-nav-button active" type="button" data-settings-view="general"><svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>General</button>
+            <button class="settings-nav-button" type="button" data-settings-view="appearance"><svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16M9 9v11"/></svg>Layout</button>
+            <button class="settings-nav-button" type="button" data-settings-view="reader"><svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>PDF reader</button>
+            <button class="settings-nav-button" type="button" data-settings-view="tools"><svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 14 8.5 19.5 10.5 14 12.5 12 18 10 12.5 4.5 10.5 10 8.5 12 3Z"/></svg>Tools</button>
+            <button class="settings-nav-button" type="button" data-settings-view="data"><svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>Data and backup</button>
           </nav>
         </aside>
         <div class="settings-content">
           <button class="dialog-close settings-close" type="button" data-close-dialog="settingsDialog" aria-label="Close">&times;</button>
           <section class="settings-view active" data-view="general">
-            <h2>General Settings</h2>
+            <h2>General</h2>
+            <p class="settings-lead">How Tabora opens and saves your links.</p>
             <fieldset class="settings-group">
-              <legend>Appearance</legend>
+              <legend>Opening links</legend>
+              <label class="setting-row"><span><strong>Open links in new tab</strong><small>Open bookmarks in a new browser tab.</small></span><input type="checkbox" data-setting="openLinksInNewTab"><i></i></label>
+            </fieldset>
+            <fieldset class="settings-group">
+              <legend>Saving</legend>
+              <label class="setting-select-row"><span><strong>Quick Save destination</strong><small>Where Tabora saves new links.</small></span><select id="quickSaveDestination"><option value="current-page">Current Page</option><option value="home">Home</option></select></label>
+              <div class="setting-select-row"><span><strong>Change quick save shortcut</strong><small>Open browser shortcut settings to change this key.</small></span><div class="shortcut-control"><kbd>Ctrl+Shift+Y</kbd><button id="changeShortcut" class="secondary-button" type="button">Change</button></div></div>
+              <label class="setting-row"><span><strong>Close tabs after Save All Tabs</strong><small>Close saved web tabs in the current window.</small></span><input type="checkbox" data-setting="closeTabsAfterSaveAll"><i></i></label>
+            </fieldset>
+          </section>
+          <section class="settings-view" data-view="appearance">
+            <h2>Layout</h2>
+            <p class="settings-lead">How much of each board you see at once. Themes and wallpapers are in the Style panel at the bottom left.</p>
+            <fieldset class="settings-group">
+              <legend>Density</legend>
               <label class="setting-row"><span><strong>Compact mode</strong><small>Reduce spacing to show more bookmarks.</small></span><input type="checkbox" data-setting="compactMode"><i></i></label>
-              <label class="setting-row"><span><strong>Group right-side tools</strong><small>Keep Search and Settings visible and place other tools in one menu.</small></span><input type="checkbox" data-setting="groupRightTools"><i></i></label>
               <label class="setting-row"><span><strong>Hide extra bookmarks in long boards</strong><small>Show the first six bookmarks until the board is opened.</small></span><input type="checkbox" data-setting="hideExtraBookmarks"><i></i></label>
               <label class="setting-row"><span><strong>Shorten long titles</strong><small>Keep long bookmark titles on one line.</small></span><input type="checkbox" data-setting="shortenLongTitles"><i></i></label>
+              <label class="setting-row"><span><strong>Show bookmark descriptions</strong><small>Display saved notes or website domains below titles.</small></span><input type="checkbox" data-setting="showBookmarkDescriptions"><i></i></label>
+            </fieldset>
+            <fieldset class="settings-group">
+              <legend>Toolbar and extras</legend>
+              <label class="setting-row"><span><strong>Group right-side tools</strong><small>Keep Search and Settings visible and place other tools in one menu.</small></span><input type="checkbox" data-setting="groupRightTools"><i></i></label>
               <label class="setting-row"><span><strong>Show recently opened</strong><small>List the links you opened last above your boards.</small></span><input type="checkbox" data-setting="showRecentlyOpened"><i></i></label>
               <label class="setting-row"><span><strong>Show tips</strong><small>Point out one feature at a time until you have tried it.</small></span><input type="checkbox" data-setting="showHints"><i></i></label>
             </fieldset>
+          </section>
+          <section class="settings-view" data-view="reader">
+            <h2>PDF reader</h2>
+            <p class="settings-lead">Tabora's own reader remembers your page and zoom, and lets you highlight, add notes and draw.</p>
             <fieldset class="settings-group">
-              <legend>Behavior</legend>
+              <legend>Opening</legend>
               <label class="setting-row"><span><strong>Open PDFs in Tabora's reader</strong><small>Remember the page you stopped on in your saved PDFs, and reopen there. Off opens the browser's own viewer.</small></span><input type="checkbox" data-setting="openPdfsInReader"><i></i></label>
+            </fieldset>
+            <fieldset class="settings-group">
+              <legend>Zoom</legend>
               <label class="setting-row"><span><strong>Ctrl + scroll zooms the PDF</strong><small>In Tabora's reader, Ctrl + mouse wheel (or a trackpad pinch) and Ctrl + / Ctrl - zoom the PDF instead of the whole browser page.</small></span><input type="checkbox" data-setting="readerCtrlWheelZoom"><i></i></label>
-              <label class="setting-row"><span><strong>Open links in new tab</strong><small>Open bookmarks in a new browser tab.</small></span><input type="checkbox" data-setting="openLinksInNewTab"><i></i></label>
-              <label class="setting-row"><span><strong>Show bookmark descriptions</strong><small>Display saved notes or website domains below titles.</small></span><input type="checkbox" data-setting="showBookmarkDescriptions"><i></i></label>
-              <label class="setting-row"><span><strong>Close tabs after Save All Tabs</strong><small>Close saved web tabs in the current window.</small></span><input type="checkbox" data-setting="closeTabsAfterSaveAll"><i></i></label>
-              <label class="setting-select-row"><span><strong>Quick Save destination</strong><small>Where Tabora saves new links.</small></span><select id="quickSaveDestination"><option value="current-page">Current Page</option><option value="home">Home</option></select></label>
-              <div class="setting-select-row"><span><strong>Change quick save shortcut</strong><small>Open browser shortcut settings to change this key.</small></span><div class="shortcut-control"><kbd>Ctrl+Shift+Y</kbd><button id="changeShortcut" class="secondary-button" type="button">Change</button></div></div>
             </fieldset>
           </section>
           <section class="settings-view" data-view="tools">
@@ -233,11 +255,18 @@
             </div>
             <p class="settings-tool-hint">Each opens Workspace tools, also available from the sparkle icon in the right-hand toolbar.</p>
           </section>
-          <section class="settings-view" data-view="account">
-            <h2>Account</h2><div class="settings-info"><strong>Your Tabora is local</strong><p>No account is required. Pages, boards, links, and preferences stay in this browser profile.</p><button id="exportTaboraData" class="secondary-button" type="button">Export Tabora data</button></div>
-          </section>
-          <section class="settings-view" data-view="support">
-            <h2>Support</h2><div class="settings-info"><strong>Tabora V2</strong><p>Your data can be exported as JSON for backup or troubleshooting.</p><div class="support-actions"><button id="supportExport" class="secondary-button" type="button">Export backup</button><button id="resetPreferences" class="danger-button" type="button">Reset preferences</button></div></div>
+          <section class="settings-view" data-view="data">
+            <h2>Data and backup</h2>
+            <p class="settings-lead">No account is needed. Pages, boards, links and preferences stay in this browser profile.</p>
+            <fieldset class="settings-group">
+              <legend>Backup</legend>
+              <div class="setting-select-row"><span><strong>Export Tabora data</strong><small>Save everything as a file you can keep or import into another browser profile.</small></span><button id="exportTaboraData" class="secondary-button" type="button">Export data</button></div>
+              <div class="setting-select-row"><span><strong>Export backup</strong><small>A JSON copy for troubleshooting or a restore.</small></span><button id="supportExport" class="secondary-button" type="button">Export backup</button></div>
+            </fieldset>
+            <fieldset class="settings-group settings-danger">
+              <legend>Reset</legend>
+              <div class="setting-select-row"><span><strong>Reset preferences</strong><small>Put every setting back to its default. Your pages, boards and links are kept.</small></span><button id="resetPreferences" class="danger-button" type="button">Reset preferences</button></div>
+            </fieldset>
           </section>
         </div>
       </div>
