@@ -1,4 +1,4 @@
-/* global taboraApi, getTaboraState, setLinkPdfProgress, linkOpenUrl, isLocalPdfUrl, isPdfUrl, cleanPdfPage, cleanPdfPageCount, cleanPdfZoom */
+/* global TABORA_HIGHLIGHT_COLORS, TABORA_PEN_COLORS, TABORA_MAX_STROKES, setLinkAnnotations, makeId, taboraApi, getTaboraState, setLinkPdfProgress, linkOpenUrl, isLocalPdfUrl, isPdfUrl, cleanPdfPage, cleanPdfPageCount, cleanPdfZoom */
 "use strict";
 
 // Tabora's own PDF reader. It draws the pages itself (pdf.js), so it knows which page you are on
@@ -6,10 +6,17 @@
 
 const PDFJS_BASE = taboraApi.runtime.getURL("vendor/pdfjs/");
 const FILE_ORIGIN = "file:///*";
-const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5];
 const RENDER_MARGIN = 1600;
 const MAX_FIT_WIDTH = 1000;
-const MAX_CANVAS_PIXELS = 16_000_000;
+const MAX_CANVAS_PIXELS = 32_000_000;
+const MIN_RENDER_DENSITY = 2;
+const MAX_RENDER_DENSITY = 5;
+const THUMB_WIDTH = 120;
+const PEN_SIZES = { thin: 0.0018, medium: 0.004, thick: 0.009 };
+const NOTES_SAVE_DELAY_MS = 600;
+const SVG_NS = "http://www.w3.org/2000/svg";
+const SIDEBAR_KEY = "taboraReaderSidebar";
 const SAVE_DELAY_MS = 500;
 const PAGE_TOP_OFFSET = 12;
 const PAGE_LINE_OFFSET = 40;
@@ -27,6 +34,21 @@ const nodes = {
   zoomLabel: byId("zoomLabel"),
   fitWidth: byId("fitWidth"),
   openInBrowser: byId("openInBrowser"),
+  fitPage: byId("fitPage"),
+  penToggle: byId("penToggle"),
+  drawBar: byId("drawBar"),
+  penEraser: byId("penEraser"),
+  penUndo: byId("penUndo"),
+  penDone: byId("penDone"),
+  markBar: byId("markBar"),
+  markRemove: byId("markRemove"),
+  opening: byId("readerOpening"),
+  sidebarToggle: byId("sidebarToggle"),
+  sidebar: byId("readerSidebar"),
+  tabThumbs: byId("tabThumbs"),
+  tabOutline: byId("tabOutline"),
+  thumbList: byId("thumbList"),
+  outlineList: byId("outlineList"),
   searchToggle: byId("searchToggle"),
   searchBar: byId("searchBar"),
   searchInput: byId("searchInput"),
@@ -55,6 +77,11 @@ let sizes = [];
 let boxes = [];
 let tops = [];
 let fitMode = true;
+let opening = false;
+let fitKind = "width";
+let thumbButtons = [];
+let thumbObserver = null;
+const thumbsDrawn = new Set();
 let savedZoom = 0;
 let scale = 1;
 // While set, every layout scrolls back to this page. A tab opened in the background has no size yet,
@@ -289,10 +316,16 @@ async function openDocument(data) {
     const label = document.createElement("span");
     label.className = "reader-page-number";
     label.textContent = String(index + 1);
-    box.append(label);
+    box.append(label, ...createPageNotes(index));
     return box;
   });
   nodes.pages.append(...boxes);
+  notes = { highlights: [], strokes: [] };
+  notesSaved = "";
+  undoStack.length = 0;
+  setDrawMode(false);
+  hideMarkBar();
+  loadNotes();
 
   const start = clamp(cleanPdfPage(link.pdf?.page) || 1, 1, pageCount);
   savedPage = cleanPdfPage(link.pdf?.page);
@@ -302,10 +335,29 @@ async function openDocument(data) {
   nodes.controls.hidden = false;
   nodes.pageInput.max = String(pageCount);
   nodes.pageTotal.textContent = `/ ${pageCount}`;
-
-  // Pages above the resume point need their real height before scrolling, or the position drifts.
-  await measurePages(doc, 0, start);
+  // Show the saved page number and the matching preview straight away, not page 1 until the pages are measured.
   currentPage = start;
+  nodes.pageInput.value = String(start);
+  buildThumbs();
+  setSidebar(sidebarWanted());
+  markThumb();
+  void loadOutline(doc);
+
+  // Keep the pages out of sight until they are scrolled to the saved page, so page 1 never flashes first.
+  if (start > 1) {
+    nodes.pages.style.visibility = "hidden";
+    nodes.opening.textContent = `Opening at page ${start}…`;
+    nodes.opening.hidden = false;
+    opening = true;
+  }
+  // Pages above the resume point need their real height before scrolling, or the position drifts.
+  try {
+    await measurePages(doc, 0, start);
+  } finally {
+    opening = false;
+  }
+  currentPage = start;
+  markThumb();
   restoreTarget = start > 1 ? start : 0;
   nodes.pageInput.value = String(start);
   layout();
@@ -341,24 +393,39 @@ function updateTops() {
 function layout() {
   // A hidden tab has no width; wait for the resize or visibility event that comes when it is shown.
   if (!boxes.length || nodes.scroll.clientWidth < 100) return;
+  // While opening at a saved page, a resize must not lay out (or reveal) the pages at page 1.
+  if (opening) return;
   const anchorIndex = clamp(currentPage - 1, 0, boxes.length - 1);
   const anchorTop = tops[anchorIndex] ?? 0;
   const anchorHeight = boxes[anchorIndex].offsetHeight || 1;
   const anchorRatio = tops.length ? (nodes.scroll.scrollTop - anchorTop) / anchorHeight : 0;
 
-  if (fitMode) scale = clamp(Math.min(nodes.scroll.clientWidth - 32, MAX_FIT_WIDTH) / sizes[0].w, 0.3, 3);
+  if (fitMode) {
+    let fitted = Math.min(nodes.scroll.clientWidth - 32, MAX_FIT_WIDTH) / sizes[0].w;
+    // "Fit page" also has to fit the height, so a whole page is on screen.
+    if (fitKind === "page") fitted = Math.min(fitted, (nodes.scroll.clientHeight - 70) / sizes[0].h);
+    scale = clamp(fitted, 0.3, 3);
+  }
   boxes.forEach((box, index) => {
     const size = sizeOf(index);
     box.style.width = `${Math.round(size.w * scale)}px`;
     box.style.height = `${Math.round(size.h * scale)}px`;
+    box.style.setProperty("--w", box.style.width);
+    pageNotes[index]?.ink.setAttribute("viewBox", `0 0 1 ${size.h / size.w}`);
   });
   updateTops();
   nodes.zoomLabel.textContent = `${Math.round(scale * 100)}%`;
   if (restoreTarget) scrollToPage(restoreTarget);
   else nodes.scroll.scrollTop = tops[anchorIndex] + anchorRatio * boxes[anchorIndex].offsetHeight;
+  revealPages();
   syncRendering();
   clearTimeout(settleTimer);
   if (restoreTarget && document.visibilityState === "visible") settleTimer = setTimeout(() => { restoreTarget = 0; }, 1000);
+}
+
+function revealPages() {
+  nodes.pages.style.visibility = "";
+  nodes.opening.hidden = true;
 }
 
 function goToPage(page) {
@@ -380,7 +447,16 @@ function pageAtScroll() {
     if (tops[middle] <= line) low = middle;
     else high = middle - 1;
   }
-  return low + 1;
+  // The page you are on is the one with the most of it on screen (a tie goes to the earlier page).
+  const viewTop = nodes.scroll.scrollTop;
+  const viewBottom = viewTop + nodes.scroll.clientHeight;
+  let best = low;
+  let bestVisible = 0;
+  for (let index = Math.max(0, low - 1); index < tops.length && tops[index] < viewBottom; index += 1) {
+    const visible = Math.min(viewBottom, tops[index] + boxes[index].offsetHeight) - Math.max(viewTop, tops[index]);
+    if (visible > bestVisible + 1) { best = index; bestVisible = visible; }
+  }
+  return best + 1;
 }
 
 function syncRendering() {
@@ -404,7 +480,9 @@ async function renderPage(index) {
     const page = await pdfDoc.getPage(index + 1);
     if (entry.cancelled) return;
     const base = page.getViewport({ scale: 1 });
-    const density = Math.min(window.devicePixelRatio || 1, 2);
+    // Draw at the real screen resolution (the browser's zoom raises it), and at least twice the size when the page is small on screen.
+    const screen = window.devicePixelRatio || 1;
+    const density = clamp(scale < 2 ? Math.max(screen, MIN_RENDER_DENSITY) : screen, 1, MAX_RENDER_DENSITY);
     let ratio = scale * density;
     const pixels = base.width * base.height * ratio * ratio;
     if (pixels > MAX_CANVAS_PIXELS) ratio *= Math.sqrt(MAX_CANVAS_PIXELS / pixels);
@@ -613,12 +691,13 @@ function resetSearch() {
 
 function onScrollFrame() {
   scrollFrame = 0;
-  if (!pdfDoc || !boxes.length) return;
+  if (!pdfDoc || !boxes.length || opening) return;
   if (!restoreTarget) {
     const page = pageAtScroll();
     if (page !== currentPage) {
       currentPage = page;
       nodes.pageInput.value = String(page);
+      markThumb();
       scheduleSave();
     }
   }
@@ -658,8 +737,181 @@ function zoomBy(direction) {
 
 function fitToWidth() {
   fitMode = true;
+  fitKind = "width";
   layout();
   scheduleSave();
+}
+
+function fitToPage() {
+  fitMode = true;
+  fitKind = "page";
+  layout();
+  scheduleSave();
+}
+
+// ---- Page previews and contents ----
+
+function buildThumbs() {
+  thumbObserver?.disconnect();
+  thumbsDrawn.clear();
+  thumbButtons = Array.from({ length: pageCount }, (_, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "reader-thumb";
+    button.dataset.index = String(index);
+    button.setAttribute("aria-label", `Go to page ${index + 1}`);
+    const image = document.createElement("span");
+    image.className = "reader-thumb-image";
+    const size = sizeOf(index);
+    image.style.aspectRatio = `${size.w} / ${size.h}`;
+    const label = document.createElement("span");
+    label.textContent = String(index + 1);
+    button.append(image, label);
+    button.addEventListener("click", () => goToPage(index + 1));
+    return button;
+  });
+  nodes.thumbList.replaceChildren(...thumbButtons);
+  // Only previews near the visible part of the list are drawn; the others are dropped to save memory.
+  thumbObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const index = Number(entry.target.dataset.index);
+      if (entry.isIntersecting) void renderThumb(index);
+      else dropThumb(index);
+    }
+  }, { root: nodes.thumbList, rootMargin: "500px 0px" });
+  thumbButtons.forEach((button) => thumbObserver.observe(button));
+}
+
+async function renderThumb(index) {
+  const doc = pdfDoc;
+  if (!doc || thumbsDrawn.has(index)) return;
+  thumbsDrawn.add(index);
+  try {
+    const page = await doc.getPage(index + 1);
+    if (doc !== pdfDoc || !thumbsDrawn.has(index)) return;
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: (THUMB_WIDTH / base.width) * clamp(window.devicePixelRatio || 1, 1, 2) });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    await page.render({ canvas, viewport }).promise;
+    const image = thumbButtons[index]?.firstElementChild;
+    if (doc !== pdfDoc || !image || !thumbsDrawn.has(index)) return;
+    image.style.aspectRatio = `${base.width} / ${base.height}`;
+    image.replaceChildren(canvas);
+  } catch (error) {
+    thumbsDrawn.delete(index);
+    if (error?.name !== "RenderingCancelledException") console.error("Could not draw the preview for page", index + 1, error);
+  }
+}
+
+function dropThumb(index) {
+  if (!thumbsDrawn.delete(index)) return;
+  thumbButtons[index]?.firstElementChild?.replaceChildren();
+}
+
+function markThumb() {
+  for (const button of thumbButtons) {
+    const current = Number(button.dataset.index) === currentPage - 1;
+    if (button.classList.contains("is-current") !== current) {
+      button.classList.toggle("is-current", current);
+      if (current) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+      if (current && !nodes.sidebar.hidden && !nodes.thumbList.hidden) button.scrollIntoView({ block: "nearest" });
+    }
+  }
+}
+
+function setSidebarTab(name) {
+  const outline = name === "outline" && !nodes.tabOutline.hidden;
+  nodes.thumbList.hidden = outline;
+  nodes.outlineList.hidden = !outline;
+  nodes.tabThumbs.classList.toggle("is-active", !outline);
+  nodes.tabOutline.classList.toggle("is-active", outline);
+  nodes.tabThumbs.setAttribute("aria-selected", String(!outline));
+  nodes.tabOutline.setAttribute("aria-selected", String(outline));
+  if (!outline) markThumb();
+}
+
+function setSidebar(open) {
+  nodes.sidebar.hidden = !open;
+  nodes.sidebarToggle.setAttribute("aria-pressed", String(open));
+  try { localStorage.setItem(SIDEBAR_KEY, open ? "1" : "0"); } catch { /* the choice just is not remembered */ }
+  if (open) markThumb();
+}
+
+function sidebarWanted() {
+  try {
+    const stored = localStorage.getItem(SIDEBAR_KEY);
+    if (stored) return stored === "1";
+  } catch { /* fall through to the default */ }
+  return window.innerWidth >= 1000;
+}
+
+async function destinationPage(destination) {
+  let explicit = destination;
+  if (typeof destination === "string") explicit = await pdfDoc.getDestination(destination);
+  if (!Array.isArray(explicit) || explicit[0] == null) return 0;
+  const target = explicit[0];
+  if (Number.isInteger(target)) return target + 1;
+  return (await pdfDoc.getPageIndex(target)) + 1;
+}
+
+function buildOutline(items) {
+  const list = document.createElement("ul");
+  for (const item of items) {
+    const entry = document.createElement("li");
+    const row = document.createElement("div");
+    row.className = "reader-outline-row";
+    const children = item.items?.length ? buildOutline(item.items) : null;
+    if (children) {
+      children.hidden = true;
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "reader-outline-toggle";
+      toggle.textContent = "\u25B8";
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-label", `Show sections of ${item.title}`);
+      toggle.addEventListener("click", () => {
+        children.hidden = !children.hidden;
+        toggle.textContent = children.hidden ? "\u25B8" : "\u25BE";
+        toggle.setAttribute("aria-expanded", String(!children.hidden));
+      });
+      row.append(toggle);
+    } else {
+      const spacer = document.createElement("span");
+      spacer.className = "reader-outline-spacer";
+      row.append(spacer);
+    }
+    const title = document.createElement("button");
+    title.type = "button";
+    title.className = "reader-outline-title";
+    title.textContent = item.title || "Untitled";
+    if (item.dest) {
+      title.addEventListener("click", () => {
+        void destinationPage(item.dest).then((page) => { if (page) goToPage(clamp(page, 1, pageCount)); }).catch((error) => console.error("Could not follow the contents entry", error));
+      });
+    } else {
+      title.disabled = true;
+    }
+    row.append(title);
+    entry.append(row);
+    if (children) entry.append(children);
+    list.append(entry);
+  }
+  return list;
+}
+
+async function loadOutline(doc) {
+  nodes.outlineList.replaceChildren();
+  nodes.tabOutline.hidden = true;
+  setSidebarTab("thumbs");
+  let outline = null;
+  try { outline = await doc.getOutline(); } catch { /* a damaged outline is the same as none */ }
+  if (doc !== pdfDoc || !outline?.length) return;
+  const list = buildOutline(outline);
+  // Show the first level of sections; deeper ones open on demand.
+  nodes.outlineList.append(list);
+  nodes.tabOutline.hidden = false;
 }
 
 nodes.scroll.addEventListener("scroll", () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(onScrollFrame); }, { passive: true });
@@ -698,6 +950,10 @@ document.addEventListener("keydown", (event) => {
 nodes.zoomIn.addEventListener("click", () => zoomBy(1));
 nodes.zoomOut.addEventListener("click", () => zoomBy(-1));
 nodes.fitWidth.addEventListener("click", fitToWidth);
+nodes.fitPage.addEventListener("click", fitToPage);
+nodes.sidebarToggle.addEventListener("click", () => setSidebar(nodes.sidebar.hidden));
+nodes.tabThumbs.addEventListener("click", () => setSidebarTab("thumbs"));
+nodes.tabOutline.addEventListener("click", () => setSidebarTab("outline"));
 nodes.openInBrowser.addEventListener("click", () => { void openInBrowserViewer(); });
 nodes.fileInput.addEventListener("change", () => {
   const file = nodes.fileInput.files?.[0];
@@ -712,6 +968,377 @@ nodes.scroll.addEventListener("drop", (event) => {
   const file = event.dataTransfer?.files?.[0];
   if (file && link) void openFile(file);
 });
+// ---- Highlights and pen ----
+
+let notes = { highlights: [], strokes: [] };
+let notesSaved = "";
+let notesTimer = 0;
+let drawMode = false;
+let eraser = false;
+let penColor = "ink";
+let penSize = "medium";
+let drawing = null;
+let markTarget = null;
+let selectionTimer = 0;
+const undoStack = [];
+const pageNotes = [];
+
+function createPageNotes(index) {
+  const marks = document.createElement("div");
+  marks.className = "annot-marks";
+  const ink = document.createElementNS(SVG_NS, "svg");
+  ink.setAttribute("class", "annot-ink");
+  ink.setAttribute("viewBox", "0 0 1 1.4");
+  ink.setAttribute("aria-hidden", "true");
+  const surface = document.createElement("div");
+  surface.className = "annot-surface";
+  pageNotes[index] = { marks, ink, surface };
+  return [marks, ink, surface];
+}
+
+function loadNotes() {
+  const saved = link?.annotations;
+  notes = {
+    highlights: Array.isArray(saved?.highlights) ? structuredClone(saved.highlights) : [],
+    strokes: Array.isArray(saved?.strokes) ? structuredClone(saved.strokes) : []
+  };
+  notesSaved = JSON.stringify(notes);
+  boxes.forEach((_, index) => redrawNotes(index));
+}
+
+function strokePath(points) {
+  let path = `M${points[0]} ${points[1]}`;
+  if (points.length === 2) return `${path}L${points[0]} ${points[1]}`;
+  for (let index = 2; index < points.length; index += 2) path += `L${points[index]} ${points[index + 1]}`;
+  return path;
+}
+
+function inkPath(stroke) {
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("class", `ink-${stroke.color}`);
+  path.setAttribute("stroke-width", String(stroke.size));
+  path.setAttribute("d", strokePath(stroke.points));
+  path.dataset.id = stroke.id;
+  return path;
+}
+
+function redrawNotes(index) {
+  const layer = pageNotes[index];
+  if (!layer) return;
+  const page = index + 1;
+  layer.marks.replaceChildren(...notes.highlights.filter((item) => item.page === page).flatMap((item) => item.rects.map(([x, y, w, h]) => {
+    const rect = document.createElement("div");
+    rect.className = `hl hl-${item.color}`;
+    rect.style.cssText = `left: calc(var(--w) * ${x}); top: calc(var(--w) * ${y}); width: calc(var(--w) * ${w}); height: calc(var(--w) * ${h});`;
+    return rect;
+  })));
+  layer.ink.replaceChildren(...notes.strokes.filter((item) => item.page === page).map(inkPath));
+}
+
+function scheduleNotesSave() {
+  clearTimeout(notesTimer);
+  notesTimer = setTimeout(() => { void flushNotes(); }, NOTES_SAVE_DELAY_MS);
+}
+
+async function flushNotes() {
+  clearTimeout(notesTimer);
+  if (!link || !pdfDoc || settings?.incognitoMode) return;
+  const json = JSON.stringify(notes);
+  if (json === notesSaved) return;
+  notesSaved = json;
+  try {
+    await setLinkAnnotations(link.id, notes);
+  } catch (error) {
+    console.error("Could not save the highlights and drawings", error);
+  }
+}
+
+function pushUndo(action) {
+  undoStack.push(action);
+  if (undoStack.length > 100) undoStack.shift();
+}
+
+function undoNote() {
+  const action = undoStack.pop();
+  if (!action) return;
+  const pages = new Set();
+  const take = (list, ids) => {
+    for (const item of list.filter((entry) => ids.includes(entry.id))) pages.add(item.page);
+    return list.filter((entry) => !ids.includes(entry.id));
+  };
+  if (action.type === "addHighlights") notes.highlights = take(notes.highlights, action.ids);
+  else if (action.type === "addStroke") notes.strokes = take(notes.strokes, [action.id]);
+  else if (action.type === "removeHighlight") { notes.highlights.push(action.item); pages.add(action.item.page); }
+  else if (action.type === "removeStrokes") { notes.strokes.push(...action.items); action.items.forEach((item) => pages.add(item.page)); }
+  else if (action.type === "recolor") {
+    const item = notes.highlights.find((entry) => entry.id === action.id);
+    if (item) { item.color = action.from; pages.add(item.page); }
+  }
+  pages.forEach((page) => redrawNotes(page - 1));
+  hideMarkBar();
+  scheduleNotesSave();
+}
+
+// -- Highlights: select text, pick a colour --
+
+function inTextLayer(node) {
+  return Boolean((node?.nodeType === 1 ? node : node?.parentElement)?.closest?.(".textLayer"));
+}
+
+// The selected text as small rectangles per page, in fractions of the page width.
+function selectionByPage() {
+  const selection = getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount || !inTextLayer(selection.anchorNode) || !inTextLayer(selection.focusNode)) return null;
+  const range = selection.getRangeAt(0);
+  const all = Array.from(range.getClientRects()).filter((rect) => rect.width > 1 && rect.height > 1);
+  const byPage = new Map();
+  for (const index of textLayers.keys()) {
+    const box = boxes[index].getBoundingClientRect();
+    const mine = all.filter((rect) => {
+      const centreX = rect.left + rect.width / 2;
+      const centreY = rect.top + rect.height / 2;
+      const whole = rect.width >= box.width * 0.95 && rect.height >= box.height * 0.9;
+      return !whole && centreX >= box.left && centreX <= box.right && centreY >= box.top && centreY <= box.bottom;
+    });
+    // Elements and their text report the same box; keep one of each.
+    const unique = mine.filter((rect, at) => !mine.some((other, otherAt) => otherAt !== at
+      && other.left <= rect.left + 0.5 && other.right >= rect.right - 0.5 && other.top <= rect.top + 0.5 && other.bottom >= rect.bottom - 0.5
+      && (other.width > rect.width + 0.5 || other.height > rect.height + 0.5 || otherAt < at)));
+    if (unique.length) byPage.set(index + 1, unique.map((rect) => [(rect.left - box.left) / box.width, (rect.top - box.top) / box.width, rect.width / box.width, rect.height / box.width]));
+  }
+  return byPage.size ? { byPage, text: selection.toString(), last: all.at(-1) } : null;
+}
+
+function placeMarkBar(x, y) {
+  nodes.markBar.hidden = false;
+  const width = nodes.markBar.offsetWidth;
+  nodes.markBar.style.left = `${clamp(x - width / 2, 8, window.innerWidth - width - 8)}px`;
+  nodes.markBar.style.top = `${Math.max(64, y - 46)}px`;
+}
+
+function hideMarkBar() {
+  nodes.markBar.hidden = true;
+  nodes.markRemove.hidden = true;
+  markTarget = null;
+}
+
+function onSelectionChange() {
+  clearTimeout(selectionTimer);
+  selectionTimer = setTimeout(() => {
+    if (drawMode) return;
+    const picked = selectionByPage();
+    if (!picked) { if (!markTarget) hideMarkBar(); return; }
+    markTarget = null;
+    nodes.markRemove.hidden = true;
+    placeMarkBar(picked.last.left + picked.last.width / 2, picked.last.top);
+  }, 140);
+}
+
+function addHighlight(color) {
+  const picked = selectionByPage();
+  if (!picked) return;
+  const added = [];
+  let text = picked.text;
+  for (const [page, rects] of picked.byPage) {
+    const item = { id: makeId("h"), page, color, rects, text };
+    text = "";
+    notes.highlights.push(item);
+    added.push(item);
+    redrawNotes(page - 1);
+  }
+  pushUndo({ type: "addHighlights", ids: added.map((item) => item.id) });
+  getSelection().removeAllRanges();
+  hideMarkBar();
+  scheduleNotesSave();
+}
+
+function highlightAt(box, clientX, clientY) {
+  const index = boxes.indexOf(box);
+  if (index < 0) return null;
+  const rect = box.getBoundingClientRect();
+  const x = (clientX - rect.left) / rect.width;
+  const y = (clientY - rect.top) / rect.width;
+  return notes.highlights.find((item) => item.page === index + 1 && item.rects.some(([rx, ry, rw, rh]) => x >= rx && x <= rx + rw && y >= ry && y <= ry + rh)) || null;
+}
+
+nodes.markBar.addEventListener("mousedown", (event) => event.preventDefault());
+nodes.markBar.addEventListener("click", (event) => {
+  const colorButton = event.target.closest("[data-mark-color]");
+  if (colorButton) {
+    const color = colorButton.dataset.markColor;
+    if (markTarget) {
+      if (markTarget.color !== color) {
+        pushUndo({ type: "recolor", id: markTarget.id, from: markTarget.color });
+        markTarget.color = color;
+        redrawNotes(markTarget.page - 1);
+        scheduleNotesSave();
+      }
+      hideMarkBar();
+    } else {
+      addHighlight(color);
+    }
+  } else if (event.target.closest("#markRemove") && markTarget) {
+    notes.highlights = notes.highlights.filter((item) => item !== markTarget);
+    pushUndo({ type: "removeHighlight", item: markTarget });
+    redrawNotes(markTarget.page - 1);
+    hideMarkBar();
+    scheduleNotesSave();
+  }
+});
+document.addEventListener("selectionchange", onSelectionChange);
+// A click on an existing highlight offers to recolour or remove it.
+nodes.pages.addEventListener("click", (event) => {
+  if (drawMode || !getSelection().isCollapsed) return;
+  const box = event.target.closest?.(".reader-page");
+  const found = box ? highlightAt(box, event.clientX, event.clientY) : null;
+  if (!found) return;
+  markTarget = found;
+  nodes.markRemove.hidden = false;
+  placeMarkBar(event.clientX, event.clientY);
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!nodes.markBar.hidden && !event.target.closest("#markBar")) hideMarkBar();
+}, { capture: true });
+
+// -- Pen --
+
+function setDrawMode(on) {
+  drawMode = on;
+  document.body.classList.toggle("is-drawing", on);
+  nodes.drawBar.hidden = !on;
+  nodes.penToggle.setAttribute("aria-pressed", String(on));
+  if (on) { hideMarkBar(); getSelection().removeAllRanges(); }
+  else { eraser = false; document.body.classList.remove("is-erasing"); nodes.penEraser.setAttribute("aria-pressed", "false"); }
+}
+
+function setEraser(on) {
+  eraser = on;
+  document.body.classList.toggle("is-erasing", on);
+  nodes.penEraser.setAttribute("aria-pressed", String(on));
+}
+
+function pagePoint(event, rect) {
+  return [
+    Math.round(clamp((event.clientX - rect.left) / rect.width, 0, 1) * 10000) / 10000,
+    Math.round(clamp((event.clientY - rect.top) / rect.width, 0, rect.height / rect.width) * 10000) / 10000
+  ];
+}
+
+function strokeNear(stroke, x, y, reach) {
+  const points = stroke.points;
+  for (let index = 0; index < points.length; index += 2) {
+    const ax = points[index];
+    const ay = points[index + 1];
+    const bx = points[index + 2] ?? ax;
+    const by = points[index + 3] ?? ay;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const length = dx * dx + dy * dy;
+    const along = length ? clamp(((x - ax) * dx + (y - ay) * dy) / length, 0, 1) : 0;
+    if (Math.hypot(x - (ax + along * dx), y - (ay + along * dy)) <= reach) return true;
+  }
+  return false;
+}
+
+function eraseAt(event) {
+  const [x, y] = pagePoint(event, drawing.rect);
+  const hit = notes.strokes.filter((stroke) => stroke.page === drawing.index + 1 && strokeNear(stroke, x, y, Math.max(0.012, stroke.size * 1.5)));
+  if (!hit.length) return;
+  notes.strokes = notes.strokes.filter((stroke) => !hit.includes(stroke));
+  drawing.erased.push(...hit);
+  redrawNotes(drawing.index);
+}
+
+nodes.pages.addEventListener("pointerdown", (event) => {
+  if (!drawMode || event.button !== 0) return;
+  const surface = event.target.closest?.(".annot-surface");
+  if (!surface) return;
+  const box = surface.parentElement;
+  const index = boxes.indexOf(box);
+  if (index < 0) return;
+  event.preventDefault();
+  try { surface.setPointerCapture(event.pointerId); } catch { /* the stroke still follows the pointer over the page */ }
+  const rect = box.getBoundingClientRect();
+  drawing = { index, rect, pointerId: event.pointerId, erased: [], stroke: null, path: null };
+  if (eraser) { eraseAt(event); return; }
+  if (notes.strokes.length >= TABORA_MAX_STROKES) { drawing = null; return; }
+  const [x, y] = pagePoint(event, rect);
+  drawing.stroke = { id: makeId("s"), page: index + 1, color: penColor, size: PEN_SIZES[penSize], points: [x, y] };
+  drawing.path = inkPath(drawing.stroke);
+  pageNotes[index].ink.append(drawing.path);
+});
+nodes.pages.addEventListener("pointermove", (event) => {
+  if (!drawing || event.pointerId !== drawing.pointerId) return;
+  if (eraser) { eraseAt(event); return; }
+  const points = drawing.stroke.points;
+  const [x, y] = pagePoint(event, drawing.rect);
+  if (Math.hypot(x - points.at(-2), y - points.at(-1)) < 0.0015 || points.length >= 3900 * 2) return;
+  points.push(x, y);
+  drawing.path.setAttribute("d", strokePath(points));
+});
+const endStroke = (event) => {
+  if (!drawing || event.pointerId !== drawing.pointerId) return;
+  if (eraser) {
+    if (drawing.erased.length) { pushUndo({ type: "removeStrokes", items: drawing.erased }); scheduleNotesSave(); }
+  } else {
+    notes.strokes.push(drawing.stroke);
+    pushUndo({ type: "addStroke", id: drawing.stroke.id });
+    scheduleNotesSave();
+  }
+  drawing = null;
+};
+nodes.pages.addEventListener("pointerup", endStroke);
+nodes.pages.addEventListener("pointercancel", endStroke);
+
+nodes.penToggle.addEventListener("click", () => setDrawMode(!drawMode));
+nodes.penDone.addEventListener("click", () => setDrawMode(false));
+nodes.penUndo.addEventListener("click", undoNote);
+nodes.penEraser.addEventListener("click", () => setEraser(!eraser));
+nodes.drawBar.addEventListener("click", (event) => {
+  const color = event.target.closest("[data-pen-color]");
+  const size = event.target.closest("[data-pen-size]");
+  if (color && TABORA_PEN_COLORS.includes(color.dataset.penColor)) {
+    penColor = color.dataset.penColor;
+    setEraser(false);
+    nodes.drawBar.querySelectorAll("[data-pen-color]").forEach((button) => button.classList.toggle("is-active", button === color));
+  } else if (size && PEN_SIZES[size.dataset.penSize]) {
+    penSize = size.dataset.penSize;
+    setEraser(false);
+    nodes.drawBar.querySelectorAll("[data-pen-size]").forEach((button) => button.classList.toggle("is-active", button === size));
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.target instanceof HTMLInputElement) return;
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z" && pdfDoc) { event.preventDefault(); undoNote(); }
+  else if (event.key === "Escape") { if (drawMode) setDrawMode(false); else hideMarkBar(); }
+});
+
+// Ctrl + wheel (also a trackpad pinch) and Ctrl + / Ctrl - zoom the PDF, not the browser page.
+let wheelFactor = 1;
+let wheelFrame = 0;
+const ctrlZoomOn = () => Boolean(pdfDoc) && settings?.readerCtrlWheelZoom !== false;
+document.addEventListener("wheel", (event) => {
+  if (!event.ctrlKey || !ctrlZoomOn()) return;
+  event.preventDefault();
+  wheelFactor *= Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.002));
+  if (wheelFrame) return;
+  wheelFrame = requestAnimationFrame(() => {
+    wheelFrame = 0;
+    const next = clamp(scale * wheelFactor, 0.25, 5);
+    wheelFactor = 1;
+    if (Math.abs(next - scale) < 0.001) return;
+    fitMode = false;
+    scale = next;
+    layout();
+    scheduleSave();
+  });
+}, { passive: false });
+document.addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || !ctrlZoomOn()) return;
+  if (event.key === "+" || event.key === "=") { event.preventDefault(); zoomBy(1); }
+  else if (event.key === "-") { event.preventDefault(); zoomBy(-1); }
+  else if (event.key === "0") { event.preventDefault(); fitToWidth(); }
+});
 document.addEventListener("keydown", (event) => {
   if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === "+" || event.key === "=") zoomBy(1);
@@ -724,10 +1351,10 @@ new ResizeObserver(() => {
   resizeTimer = setTimeout(() => { if (fitMode || !tops.length) layout(); else syncRendering(); }, 100);
 }).observe(nodes.scroll);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") void flushSave();
+  if (document.visibilityState === "hidden") { void flushSave(); void flushNotes(); }
   else layout();
 });
-window.addEventListener("pagehide", () => { void flushSave(); });
+window.addEventListener("pagehide", () => { void flushSave(); void flushNotes(); });
 
 async function start() {
   const state = await getTaboraState();

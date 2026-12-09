@@ -141,6 +141,7 @@ function createDefaultState() {
       onboardingComplete: false,
       showRecentlyOpened: true,
       openPdfsInReader: true,
+      readerCtrlWheelZoom: true,
       lastSaveBoardId: "",
       showHints: true,
       hintsSeen: []
@@ -167,6 +168,9 @@ function normalizeState(value) {
       const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(link.pdf?.page, link.pdf?.pages, link.pdf?.zoom) : null;
       if (pdfInfo) link.pdf = pdfInfo;
       else delete link.pdf;
+      const notes = isPdfUrl(link.url) ? cleanAnnotations(link.annotations) : null;
+      if (notes) link.annotations = notes;
+      else delete link.annotations;
       if (!isValidTimestamp(link.createdAt)) {
         const fromId = timestampFromId(link.id);
         if (fromId) link.createdAt = fromId;
@@ -413,6 +417,72 @@ function cleanPdfInfo(page, pages, zoom) {
   if (resume && (!count || resume <= count)) info.page = resume;
   if (level) info.zoom = level;
   return info.page || info.pages || info.zoom ? info : null;
+}
+
+// Highlights and pen strokes drawn in the reader. Positions are fractions of the page width, so they follow any zoom.
+const TABORA_HIGHLIGHT_COLORS = ["yellow", "green", "pink", "blue"];
+const TABORA_PEN_COLORS = ["ink", "red", "blue", "green"];
+const TABORA_MAX_HIGHLIGHTS = 5000;
+const TABORA_MAX_HIGHLIGHT_RECTS = 80;
+const TABORA_MAX_STROKES = 3000;
+const TABORA_MAX_STROKE_POINTS = 4000;
+
+function cleanUnit(value, max) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.round(Math.min(max, Math.max(0, number)) * 10000) / 10000 : null;
+}
+
+function cleanNoteId(value) {
+  const id = String(value || "").replace(/[^\w-]/g, "").slice(0, 40);
+  return id || makeId("n");
+}
+
+function cleanHighlight(item) {
+  const page = Math.floor(Number(item?.page));
+  if (!(page >= 1 && page <= TABORA_MAX_PDF_PAGE) || !TABORA_HIGHLIGHT_COLORS.includes(item.color)) return null;
+  const rects = (Array.isArray(item.rects) ? item.rects : []).slice(0, TABORA_MAX_HIGHLIGHT_RECTS).map((rect) => {
+    const [x, y, w, h] = Array.isArray(rect) ? [cleanUnit(rect[0], 2), cleanUnit(rect[1], 40), cleanUnit(rect[2], 2), cleanUnit(rect[3], 2)] : [];
+    return [x, y, w, h].every((part) => part !== null && part !== undefined) && w > 0 && h > 0 ? [x, y, w, h] : null;
+  }).filter(Boolean);
+  if (!rects.length) return null;
+  return { id: cleanNoteId(item.id), page, color: item.color, rects, text: String(item.text || "").replace(/\s+/g, " ").trim().slice(0, 200) };
+}
+
+function cleanStroke(item) {
+  const page = Math.floor(Number(item?.page));
+  if (!(page >= 1 && page <= TABORA_MAX_PDF_PAGE) || !TABORA_PEN_COLORS.includes(item.color)) return null;
+  const size = cleanUnit(item.size, 0.05);
+  const source = Array.isArray(item.points) ? item.points.slice(0, TABORA_MAX_STROKE_POINTS * 2) : [];
+  const points = [];
+  for (let index = 0; index + 1 < source.length; index += 2) {
+    const x = cleanUnit(source[index], 2);
+    const y = cleanUnit(source[index + 1], 40);
+    if (x === null || y === null) return null;
+    points.push(x, y);
+  }
+  return points.length >= 2 && size ? { id: cleanNoteId(item.id), page, color: item.color, size, points } : null;
+}
+
+// link.annotations = { highlights?: [...], strokes?: [...] }, or null when there is nothing.
+function cleanAnnotations(value) {
+  if (!value || typeof value !== "object") return null;
+  const highlights = (Array.isArray(value.highlights) ? value.highlights : []).slice(0, TABORA_MAX_HIGHLIGHTS).map(cleanHighlight).filter(Boolean);
+  const strokes = (Array.isArray(value.strokes) ? value.strokes : []).slice(0, TABORA_MAX_STROKES).map(cleanStroke).filter(Boolean);
+  const notes = {};
+  if (highlights.length) notes.highlights = highlights;
+  if (strokes.length) notes.strokes = strokes;
+  return notes.highlights || notes.strokes ? notes : null;
+}
+
+// The reader saves its highlights and strokes here.
+async function setLinkAnnotations(linkId, annotations) {
+  return updateTaboraState((state) => {
+    const link = state.boards.flatMap((board) => board.links).find((item) => item.id === linkId);
+    if (!link || !isPdfUrl(link.url)) return;
+    const notes = cleanAnnotations(annotations);
+    if (notes) link.annotations = notes;
+    else delete link.annotations;
+  });
 }
 
 function readerUrl(link) {
