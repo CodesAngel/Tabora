@@ -45,8 +45,8 @@
 ### Find
 
 - **Search in the header** across every page: titles, addresses, notes, and board and page names. Results from the current page come first, and results from other pages show which page they are on. Press <kbd>/</kbd> to start, <kbd>Enter</kbd> to open the first result, or <kbd>Shift</kbd>+<kbd>Enter</kbd> to search the web with your default search engine.
-- **Recently opened** links sit in a row above your boards (you can hide it in *Settings → Appearance*).
-- **Tips** point out one feature at a time, such as search, the popup or page shortcuts, and stop once you have used it or dismissed it (you can turn them off in *Settings → Appearance*).
+- **Recently opened** links sit in a row above your boards (you can hide it in *Settings → Layout*).
+- **Tips** point out one feature at a time, such as search, the popup or page shortcuts, and stop once you have used it or dismissed it (you can turn them off in *Settings → Layout*).
 - **Real site icons** in Chromium browsers, read from the browser's own icon cache: no network request and no site-access prompt. Sites the browser has never visited keep a letter tile.
 - **PDF files from your computer.** Paste a path such as `C:\docs\book.pdf` to save it. Only `.pdf` files are accepted. Local paths are never shared in boards or Rooms.
 - **PDF reader that remembers your page.** A saved PDF (local or online) opens in Tabora's own reader. It saves the page you reach, shows "Page 42 of 300" and a progress bar on the bookmark, and reopens on that page without showing page 1 first. The first time, your browser asks whether Tabora may read local files, or the one website an online PDF comes from. You can turn the reader off in *Settings*; the browser's own viewer then opens the PDF at the page you set under *Resume at page*.
@@ -123,7 +123,7 @@ Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons listings are coming
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo the last change |
 | <kbd>Esc</kbd> | Close search, menus and dialogs |
 
-Change the Quick Save shortcut under **Settings → General → Change**, or in your browser's extension shortcut settings.
+Change the Quick Save shortcut under **Settings → General → Saving → Change**, or in your browser's extension shortcut settings.
 
 In the PDF reader:
 
@@ -162,7 +162,7 @@ Tabora has no account, no server and no analytics.
 
 | Format | What it holds | How to use it |
 |---|---|---|
-| Backup (`.json`) | Your entire workspace: pages, boards, trash and preferences | **Settings → Export backup**; restore from **Import → Upload a file**. |
+| Backup (`.json`) | Your entire workspace: pages, boards, trash and preferences | **Settings → Data and backup → Export backup**; restore from **Import → Upload a file**. |
 | `.tabora` file | One board or one page | Board or page menu → **Export**; anyone with Tabora can import it. |
 | Room code | One page, encrypted, valid for 24 hours | **Workspace tools → Rooms**; send the code and the password separately. |
 

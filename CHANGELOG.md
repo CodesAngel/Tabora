@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.5.1] - 2026-12-09
+### Changed
+
+- **Settings reorganised.** The long General page is now five short pages: General (opening and saving links), Layout (density, toolbar and extras), PDF reader (its two options), Tools, and Data and backup. Account and Support were nearly empty, so they are merged into Data and backup, with Reset in its own box. Each page has a one-line description and the rows are a little tighter. The window now has the same size, sidebar, buttons and headings as Workspace tools. No setting was removed.
+
 ## [3.5.0] - 2026-12-09
 
 ### Added
@@ -201,7 +206,8 @@ A reliability, privacy and polish release, based on a full code audit. It also b
 
 - First version of Tabora.
 
-[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.0...HEAD
+[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.1...HEAD
+[3.5.1]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.0...v3.5.1
 [3.5.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.2.0...v3.3.0

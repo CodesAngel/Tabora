@@ -98,3 +98,9 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - [ ] Test by hand: commit a bookmark import from the onboarding card (it asks for site access).
 - [ ] Test by hand: Link health against real sites, and fetching titles during import (only tested with fake fetch results).
 - [ ] Try the reader on a large real book (300+ pages) and on a scanned PDF (search finds no text).
+
+### Settings window (3.5.1)
+- Settings has five pages: General (`openLinksInNewTab`, Quick Save destination, shortcut, close tabs), Layout (density, toolbar and extras; nav id `data-settings-view="appearance"`), PDF reader, Tools, Data and backup (Account and Support merged; Reset in its own box). `data-view` names: general, appearance, reader, tools, data.
+- The dialog uses the same measures as Workspace tools (920x660, 216px sidebar, 40px nav buttons, `feature-view-in` fade). Narrow layouts mirror the `.feature-*` rules in `styles.css`.
+- Open: "Export data" and "Export backup" are near duplicates (both kept). Narrow layout not checked by hand.
+
