@@ -233,6 +233,31 @@ async function waitForTargets() {
   await waitFor(secondRead.reader, `Boolean(document.querySelectorAll(".reader-page")[3]?.querySelector("canvas"))`, "page 4 to draw");
   const resumed = await secondRead.reader.evaluate(`({ page: document.getElementById("pageInput").value, scrolled: document.getElementById("readerScroll").scrollTop > 100 })`);
   assert.deepEqual(resumed, { page: "4", scrolled: true });
+
+  // Search finds text through the invisible text layer, marks it and jumps to its page.
+  await waitFor(secondRead.reader, `document.querySelectorAll(".textLayer span").length > 0`, "the text layer");
+  await secondRead.reader.evaluate(`(() => { document.getElementById("searchToggle").click(); const input = document.getElementById("searchInput"); input.value = "page 2"; input.dispatchEvent(new Event("input")); })()`);
+  await waitFor(secondRead.reader, `document.getElementById("searchCount").textContent === "1 of 1" && Boolean(document.querySelector(".reader-page:nth-child(2) mark.selected"))`, "the search match on page 2");
+  const found = await secondRead.reader.evaluate(`({ text: document.querySelector("mark.selected").textContent.toLowerCase(), page: document.getElementById("pageInput").value })`);
+  assert.deepEqual(found, { text: "page 2", page: "2" });
+  // The invisible text sits on top of the drawn words: "Page 2" starts at x=40 and spans y=200..235 of a 300x400 page.
+  const placed = await secondRead.reader.evaluate(`(() => { const mark = document.querySelector("mark.selected").getBoundingClientRect(); const box = document.querySelector(".reader-page:nth-child(2)").getBoundingClientRect(); return { left: (mark.left - box.left) / box.width, centre: ((mark.top + mark.bottom) / 2 - box.top) / box.height }; })()`);
+  assert.ok(Math.abs(placed.left - 40 / 300) < 0.05, `text layer is misplaced horizontally (${placed.left})`);
+  assert.ok(placed.centre > 0.35 && placed.centre < 0.55, `text layer is misplaced vertically (${placed.centre})`);
+  await secondRead.reader.evaluate(`(() => { const input = document.getElementById("searchInput"); input.value = "page"; input.dispatchEvent(new Event("input")); })()`);
+  await waitFor(secondRead.reader, `document.getElementById("searchCount").textContent.endsWith("of 5")`, "five matches for 'page'");
+  await secondRead.reader.evaluate(`(() => { const input = document.getElementById("searchInput"); input.value = "zzzz"; input.dispatchEvent(new Event("input")); })()`);
+  await waitFor(secondRead.reader, `document.getElementById("searchCount").textContent === "No matches"`, "no matches message");
+  await secondRead.reader.evaluate(`document.getElementById("searchClose").click()`);
+
+  // A zoom you set is saved with the page; fit width clears it.
+  await secondRead.reader.evaluate(`document.getElementById("zoomOut").click()`);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const zoomSaved = await client.evaluate(`(async () => (await getTaboraState()).boards[0].links[0].pdf.zoom)()`);
+  assert.ok(zoomSaved >= 25 && zoomSaved < 300, `zoom was not saved (${zoomSaved})`);
+  await secondRead.reader.evaluate(`document.getElementById("fitWidth").click()`);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(await client.evaluate(`(async () => (await getTaboraState()).boards[0].links[0].pdf.zoom)()`), undefined);
   await closeReader(secondRead);
 
   // A missing file asks for the file again; picking it opens it with the same saved link.
@@ -248,6 +273,39 @@ async function waitForTargets() {
   await waitFor(missing.reader, pageHasInk, "the picked file to draw");
   assert.equal(await missing.reader.evaluate(`document.getElementById("pageTotal").textContent`), "/ 5");
   await closeReader(missing);
+
+  // An online PDF: the reader asks for that one site, downloads the file, and saves the page you reach.
+  const http = require("node:http");
+  const onlinePdf = makePdf(3);
+  const server = http.createServer((request, response) => {
+    response.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": onlinePdf.length });
+    response.end(onlinePdf);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const onlineUrl = `http://127.0.0.1:${server.address().port}/online-smoke.pdf`;
+  const onlineLinkId = await client.evaluate(`(async () => {
+    const board = (await getTaboraState()).boards[0];
+    return (await addLink(board.id, { url: ${JSON.stringify(onlineUrl)} })).result.id;
+  })()`);
+  await client.evaluate(`(async () => { await refresh(); await new Promise((resolve) => setTimeout(resolve, 200)); })()`);
+  await openCard(onlineLinkId);
+  const onlineAsk = await attachReader(onlineLinkId);
+  await waitFor(onlineAsk.reader, `!document.getElementById("readerPrompt").hidden && document.getElementById("promptTitle").textContent !== ""`, "the online permission prompt");
+  assert.equal(await onlineAsk.reader.evaluate(`document.getElementById("promptTitle").textContent`), "Allow Tabora to open this PDF");
+  await closeReader(onlineAsk);
+  const onlineGranted = await client.evaluate(`chrome.permissions.request({ origins: ["${new URL(onlineUrl).origin}/*"] })`, { userGesture: true });
+  assert.equal(onlineGranted, true, "the site permission was not granted");
+  await openCard(onlineLinkId);
+  const onlineRead = await attachReader(onlineLinkId);
+  await waitFor(onlineRead.reader, pageHasInk, "the online PDF to draw");
+  assert.equal(await onlineRead.reader.evaluate(`document.getElementById("pageTotal").textContent`), "/ 3");
+  await onlineRead.reader.evaluate(`(() => { const input = document.getElementById("pageInput"); input.value = "3"; input.dispatchEvent(new Event("change")); })()`);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const onlineSaved = await client.evaluate(`(async () => { const link = (await getTaboraState()).boards[0].links.find((item) => item.id === "${onlineLinkId}"); return { ...link.pdf }; })()`);
+  assert.deepEqual(onlineSaved, { pages: 3, page: 3 });
+  await closeReader(onlineRead);
+  server.close();
+
   await client.evaluate(`(async () => { await setSetting("openLinksInNewTab", false); })()`);
   fs.rmSync(pdfPath, { force: true });
 
@@ -447,19 +505,27 @@ async function waitForTargets() {
   }
 
   const themes = await client.evaluate(`(async () => {
+    const until = async (check) => {
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        const value = check();
+        if (value) return value;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new Error("Timed out waiting for the appearance panel");
+    };
+    const pick = async (selector) => (await until(() => document.querySelector(selector))).click();
     document.querySelector("#wallpaperTool").click();
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    document.querySelector('#appearancePanel [data-theme="dark"]').click();
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await pick('#appearancePanel [data-theme="dark"]');
+    await until(() => document.querySelector('[data-wallpaper="titan-last-wall"]') && !document.body.classList.contains("light-theme"));
     const count = document.querySelectorAll("#wallpaperGrid [data-wallpaper]").length;
-    document.querySelector('[data-wallpaper="titan-last-wall"]').click();
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await pick('[data-wallpaper="titan-last-wall"]');
+    await until(() => document.body.dataset.palette === "titan");
     const darkPalette = document.body.dataset.palette;
     const darkImage = getComputedStyle(document.querySelector("#dashboardBackdrop")).backgroundImage;
-    document.querySelector('#appearancePanel [data-theme="light"]').click();
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    document.querySelector('[data-wallpaper="northern-oath"]').click();
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await pick('#appearancePanel [data-theme="light"]');
+    await until(() => document.querySelector('[data-wallpaper="northern-oath"]') && document.body.classList.contains("light-theme"));
+    await pick('[data-wallpaper="northern-oath"]');
+    await until(() => document.body.dataset.palette === "northern");
     return {
       darkCount: count,
       lightCount: document.querySelectorAll("#wallpaperGrid [data-wallpaper]").length,

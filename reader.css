@@ -138,3 +138,33 @@ html, body { height: 100%; margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .reader-page-number { transition: none; }
 }
+
+.reader-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  background: var(--reader-bar);
+  border-bottom: 1px solid var(--reader-line);
+}
+.reader-search[hidden] { display: none; }
+.reader-search input { flex: 0 1 320px; height: 32px; padding: 0 10px; border: 1px solid var(--reader-line); border-radius: 8px; background: transparent; color: var(--reader-text); font: inherit; }
+.reader-search input:focus-visible { outline: 2px solid var(--reader-accent); outline-offset: 1px; }
+.reader-search-count { min-width: 90px; color: var(--reader-muted); font-variant-numeric: tabular-nums; }
+
+/* The invisible text on top of each page that makes selecting, copying and finding work. */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit, 1));
+}
+.textLayer :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; }
+.textLayer ::selection { background: rgba(40, 110, 255, 0.35); }
+.textLayer mark { background: rgba(255, 205, 0, 0.5); border-radius: 2px; color: transparent; }
+.textLayer mark.selected { background: rgba(255, 120, 0, 0.6); }

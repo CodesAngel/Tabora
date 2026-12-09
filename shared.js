@@ -164,7 +164,7 @@ function normalizeState(value) {
     board.links = Array.isArray(board.links) ? board.links : [];
     for (const link of board.links) {
       link.health = link.health && typeof link.health === "object" ? link.health : null;
-      const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(link.pdf?.page, link.pdf?.pages) : null;
+      const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(link.pdf?.page, link.pdf?.pages, link.pdf?.zoom) : null;
       if (pdfInfo) link.pdf = pdfInfo;
       else delete link.pdf;
       if (!isValidTimestamp(link.createdAt)) {
@@ -397,24 +397,32 @@ function cleanPdfPageCount(value) {
   return Number.isFinite(pages) && pages >= 1 ? Math.min(pages, TABORA_MAX_PDF_PAGE) : 0;
 }
 
-// link.pdf = { page?, pages? }: where to resume, and how long the file is.
-function cleanPdfInfo(page, pages) {
+// A zoom you set by hand, in percent. "Fit width" is not stored, because it depends on the window.
+function cleanPdfZoom(value) {
+  const zoom = Math.round(Number(value));
+  return Number.isFinite(zoom) && zoom >= 25 && zoom <= 500 ? zoom : 0;
+}
+
+// link.pdf = { page?, pages?, zoom? }: where to resume, how long the file is, and your zoom.
+function cleanPdfInfo(page, pages, zoom) {
   const resume = cleanPdfPage(page);
   const count = cleanPdfPageCount(pages);
+  const level = cleanPdfZoom(zoom);
   const info = {};
   if (count) info.pages = count;
   if (resume && (!count || resume <= count)) info.page = resume;
-  return info.page || info.pages ? info : null;
+  if (level) info.zoom = level;
+  return info.page || info.pages || info.zoom ? info : null;
 }
 
 function readerUrl(link) {
   return taboraApi.runtime.getURL(`reader.html?link=${encodeURIComponent(link.id)}`);
 }
 
-// Local PDFs open in Tabora's reader when it is on; any PDF otherwise opens in the browser's viewer at the saved page.
+// PDFs open in Tabora's reader when it is on; otherwise they open in the browser's viewer at the saved page.
 function linkOpenUrl(link, useReader = false) {
   const url = normalizeUrl(link?.url);
-  if (url && useReader && isLocalPdfUrl(url) && link.id) return readerUrl(link);
+  if (url && useReader && isPdfUrl(url) && link.id) return readerUrl(link);
   const page = url && isPdfUrl(url) ? cleanPdfPage(link.pdf?.page) : 0;
   return page ? `${url}#page=${page}` : url;
 }
@@ -947,18 +955,19 @@ async function updateLink(boardId, linkId, values) {
     link.title = cleanName(values.title, link.title);
     link.note = String(values.note || "").trim().slice(0, 2000);
     if (Object.hasOwn(values, "favIconUrl")) link.favIconUrl = safeFavIconUrl(values.favIconUrl);
-    const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(Object.hasOwn(values, "pdfPage") ? values.pdfPage : link.pdf?.page, link.pdf?.pages) : null;
+    const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(Object.hasOwn(values, "pdfPage") ? values.pdfPage : link.pdf?.page, link.pdf?.pages, link.pdf?.zoom) : null;
     if (pdfInfo) link.pdf = pdfInfo;
     else delete link.pdf;
   });
 }
 
 // The reader calls this as you read. Page 1 clears the resume point but keeps the page count.
-async function setLinkPdfProgress(linkId, page, pages) {
+// zoom is the percent you set by hand, or 0 for "fit width".
+async function setLinkPdfProgress(linkId, page, pages, zoom = 0) {
   return updateTaboraState((state) => {
     const link = state.boards.flatMap((board) => board.links).find((item) => item.id === linkId);
     if (!link || !isPdfUrl(link.url)) return;
-    const info = cleanPdfInfo(page, pages);
+    const info = cleanPdfInfo(page, pages, zoom);
     if (info) link.pdf = info;
     else delete link.pdf;
   });

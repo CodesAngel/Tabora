@@ -298,8 +298,21 @@ vm.runInContext(source, context);
   assert.deepEqual({ ...readerState.pdf }, { pages: 300 });
   assert.equal(api.linkSubtitle(readerState), "Local PDF · 300 pages");
   assert.equal(api.linkOpenUrl(readerState, false), "file:///C:/docs/reader.pdf");
+
+  // A zoom you set by hand is kept with the page; zero means "fit width" and is not stored.
+  assert.deepEqual({ ...api.cleanPdfInfo("5", "10", "150") }, { pages: 10, page: 5, zoom: 150 });
+  assert.deepEqual({ ...api.cleanPdfInfo("5", "10", "9999") }, { pages: 10, page: 5 });
+  assert.deepEqual({ ...api.cleanPdfInfo("5", "10", "0") }, { pages: 10, page: 5 });
+  await api.setLinkPdfProgress(readerLink.id, 7, 300, 175);
+  readerState = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === readerLink.id);
+  assert.deepEqual({ ...readerState.pdf }, { pages: 300, page: 7, zoom: 175 });
+  await api.updateLink(pdfBoard.id, readerLink.id, { title: "Renamed" });
+  readerState = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === readerLink.id);
+  assert.equal(readerState.pdf.zoom, 175);
   // An online PDF opens in the browser's viewer even with the reader on.
-  assert.equal(api.linkOpenUrl({ id: "x", url: "https://example.com/a.pdf", pdf: { page: 5 } }, true), "https://example.com/a.pdf#page=5");
+  assert.equal(api.linkOpenUrl({ id: "x", url: "https://example.com/a.pdf", pdf: { page: 5 } }, false), "https://example.com/a.pdf#page=5");
+  assert.equal(api.linkOpenUrl({ id: "x", url: "https://example.com/a.pdf", pdf: { page: 5 } }, true), "chrome-extension://test/reader.html?link=x");
+  assert.equal(api.linkOpenUrl({ id: "x", url: "https://example.com/page.html" }, true), "https://example.com/page.html");
 
   // Local paths never go into a shared package.
   await api.addLink(pdfBoard.id, { url: "C:\\docs\\private.pdf" });

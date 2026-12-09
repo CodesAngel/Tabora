@@ -20,10 +20,18 @@
         <span id="zoomLabel" class="reader-zoom-label">100%</span>
         <button id="zoomIn" class="reader-button" type="button" aria-label="Zoom in" title="Zoom in">+</button>
         <button id="fitWidth" class="reader-button reader-text-button" type="button">Fit width</button>
+        <button id="searchToggle" class="reader-button reader-text-button" type="button" title="Search in this PDF (Ctrl+F)">Search</button>
         <span class="reader-divider" aria-hidden="true"></span>
         <button id="openInBrowser" class="reader-button reader-text-button" type="button" title="Open in the browser's own PDF viewer">Browser viewer</button>
       </div>
     </header>
+    <div id="searchBar" class="reader-search" hidden>
+      <input id="searchInput" type="search" autocomplete="off" aria-label="Search in this PDF" placeholder="Search in this PDF">
+      <span id="searchCount" class="reader-search-count" aria-live="polite"></span>
+      <button id="searchPrev" class="reader-button" type="button" aria-label="Previous match" title="Previous match (Shift+Enter)">&lsaquo;</button>
+      <button id="searchNext" class="reader-button" type="button" aria-label="Next match" title="Next match (Enter)">&rsaquo;</button>
+      <button id="searchClose" class="reader-button" type="button" aria-label="Close search" title="Close (Esc)">&times;</button>
+    </div>
     <main id="readerScroll" class="reader-scroll" tabindex="0">
       <div id="readerPages" class="reader-pages"></div>
       <section id="readerPrompt" class="reader-prompt" hidden aria-live="polite">
