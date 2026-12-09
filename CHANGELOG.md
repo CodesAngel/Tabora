@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-09
+
 ### Added
 
 - **Links remember when they were saved.** New links record a `createdAt` time. Links saved before this release get theirs from their ID, which has always contained the save time, so nothing is guessed. The popup's "already saved" notice now says when: "On Home · saved 3 days ago."
@@ -170,6 +172,7 @@ A reliability, privacy and polish release, based on a full code audit. It also b
 
 - First version of Tabora.
 
-[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/mehmoodulhaq570/tabora/releases/tag/v3.2.0
 [3.1.0]: https://github.com/mehmoodulhaq570/tabora/releases/tag/v3.1.0
