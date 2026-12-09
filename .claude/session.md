@@ -109,3 +109,12 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - Reader text layer, selection, Ctrl+F search with marks and next/previous.
 - Online PDFs open in the reader after a per-site optional permission.
 - Left: merge, then release 3.3.0 (version bump, date the CHANGELOG section, tag).
+
+### PDF reader sidebar (working tree, not committed yet)
+- Pages tab (lazy thumbnails), Contents tab (outline from the PDF), Fit page, sharper rendering at high zoom, page number = page most on screen.
+- Smoke test: fresh profiles skip the online-PDF check (the site permission prompt needs a click); the check ran in a warm profile.
+- Left: commit, PR and merge; then a 3.4.0 release if wanted.
+- Highlights (4 colours, click to recolour/remove) and pen (4 colours, 3 sizes, eraser, undo) in the reader; saved in `link.annotations`, coordinates as fractions of page width. Not written into the PDF.
+- Opening a PDF at a saved page hides the pages until scrolled (no page-1 flash).
+- Smoke test startup, theme and popup waits now poll instead of sleeping.
+- Not done: highlights list in the side panel, sticky notes, "download with annotations".

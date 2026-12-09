@@ -8,21 +8,33 @@
   </head>
   <body class="reader-body">
     <header class="reader-bar">
-      <img class="reader-brand" src="icons/tabora-32.png" width="24" height="24" alt="">
-      <strong id="readerTitle" class="reader-title">Tabora Reader</strong>
+      <div class="reader-left">
+        <button id="sidebarToggle" class="reader-icon-button" type="button" aria-pressed="false" aria-label="Page previews and contents" title="Page previews and contents"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+        <img class="reader-brand" src="icons/tabora-32.png" width="24" height="24" alt="">
+        <strong id="readerTitle" class="reader-title">Tabora Reader</strong>
+      </div>
       <div class="reader-controls" id="readerControls" hidden>
-        <button id="prevPage" class="reader-button" type="button" aria-label="Previous page" title="Previous page">&lsaquo;</button>
-        <input id="pageInput" class="reader-page-input" type="number" min="1" value="1" aria-label="Page number">
-        <span id="pageTotal" class="reader-page-total">/ 0</span>
-        <button id="nextPage" class="reader-button" type="button" aria-label="Next page" title="Next page">&rsaquo;</button>
-        <span class="reader-divider" aria-hidden="true"></span>
-        <button id="zoomOut" class="reader-button" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
-        <span id="zoomLabel" class="reader-zoom-label">100%</span>
-        <button id="zoomIn" class="reader-button" type="button" aria-label="Zoom in" title="Zoom in">+</button>
-        <button id="fitWidth" class="reader-button reader-text-button" type="button">Fit width</button>
-        <button id="searchToggle" class="reader-button reader-text-button" type="button" title="Search in this PDF (Ctrl+F)">Search</button>
-        <span class="reader-divider" aria-hidden="true"></span>
-        <button id="openInBrowser" class="reader-button reader-text-button" type="button" title="Open in the browser's own PDF viewer">Browser viewer</button>
+        <div class="reader-center">
+          <div class="reader-group">
+            <button id="prevPage" class="reader-step" type="button" aria-label="Previous page" title="Previous page">&lsaquo;</button>
+            <input id="pageInput" class="reader-page-input" type="number" min="1" value="1" aria-label="Page number">
+            <span id="pageTotal" class="reader-page-total">/ 0</span>
+            <button id="nextPage" class="reader-step" type="button" aria-label="Next page" title="Next page">&rsaquo;</button>
+          </div>
+          <div class="reader-group">
+            <button id="zoomOut" class="reader-step" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <span id="zoomLabel" class="reader-zoom-label">100%</span>
+            <button id="zoomIn" class="reader-step" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+          </div>
+        </div>
+        <div class="reader-right">
+          <button id="fitWidth" class="reader-icon-button" type="button" aria-label="Fit width" title="Fit the page width (0)"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg></button>
+          <button id="fitPage" class="reader-icon-button" type="button" aria-label="Fit page" title="Fit a whole page on screen"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4H5a1 1 0 0 0-1 1v3M16 4h3a1 1 0 0 1 1 1v3M8 20H5a1 1 0 0 1-1-1v-3M16 20h3a1 1 0 0 0 1-1v-3"/><rect x="9" y="8" width="6" height="8" rx="1"/></svg></button>
+          <button id="searchToggle" class="reader-icon-button" type="button" aria-label="Search in this PDF" title="Search in this PDF (Ctrl+F)"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg></button>
+          <button id="penToggle" class="reader-icon-button" type="button" aria-pressed="false" aria-label="Pen" title="Draw on the page"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/><path d="m14 7 3 3"/></svg></button>
+          <span class="reader-divider" aria-hidden="true"></span>
+          <button id="openInBrowser" class="reader-icon-button" type="button" aria-label="Open in the browser's PDF viewer" title="Open in the browser's own PDF viewer"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
+        </div>
       </div>
     </header>
     <div id="searchBar" class="reader-search" hidden>
@@ -32,8 +44,42 @@
       <button id="searchNext" class="reader-button" type="button" aria-label="Next match" title="Next match (Enter)">&rsaquo;</button>
       <button id="searchClose" class="reader-button" type="button" aria-label="Close search" title="Close (Esc)">&times;</button>
     </div>
+    <div id="drawBar" class="reader-search reader-draw" hidden>
+      <strong class="reader-draw-label">Pen</strong>
+      <div class="reader-swatches" role="group" aria-label="Pen colour">
+        <button class="swatch swatch-ink is-active" type="button" data-pen-color="ink" aria-label="Black" title="Black"></button>
+        <button class="swatch swatch-red" type="button" data-pen-color="red" aria-label="Red" title="Red"></button>
+        <button class="swatch swatch-blue" type="button" data-pen-color="blue" aria-label="Blue" title="Blue"></button>
+        <button class="swatch swatch-green" type="button" data-pen-color="green" aria-label="Green" title="Green"></button>
+      </div>
+      <div class="reader-swatches" role="group" aria-label="Pen thickness">
+        <button class="size-dot" type="button" data-pen-size="thin" aria-label="Thin" title="Thin"><i style="--dot: 3px"></i></button>
+        <button class="size-dot is-active" type="button" data-pen-size="medium" aria-label="Medium" title="Medium"><i style="--dot: 6px"></i></button>
+        <button class="size-dot" type="button" data-pen-size="thick" aria-label="Thick" title="Thick"><i style="--dot: 11px"></i></button>
+      </div>
+      <button id="penEraser" class="reader-button reader-text-button" type="button" aria-pressed="false" title="Erase pen strokes you touch">Eraser</button>
+      <button id="penUndo" class="reader-button reader-text-button" type="button" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="penDone" class="reader-button reader-text-button" type="button">Done</button>
+    </div>
+    <div id="markBar" class="mark-bar" hidden role="toolbar" aria-label="Highlight">
+      <button class="mark-color mark-yellow" type="button" data-mark-color="yellow" aria-label="Yellow highlight" title="Yellow"></button>
+      <button class="mark-color mark-green" type="button" data-mark-color="green" aria-label="Green highlight" title="Green"></button>
+      <button class="mark-color mark-pink" type="button" data-mark-color="pink" aria-label="Pink highlight" title="Pink"></button>
+      <button class="mark-color mark-blue" type="button" data-mark-color="blue" aria-label="Blue highlight" title="Blue"></button>
+      <button id="markRemove" class="mark-remove" type="button" hidden>Remove</button>
+    </div>
+    <div class="reader-layout">
+    <aside id="readerSidebar" class="reader-sidebar" hidden aria-label="Page previews and contents">
+      <div class="reader-tabs" role="tablist">
+        <button id="tabThumbs" class="reader-tab is-active" type="button" role="tab" aria-selected="true">Pages</button>
+        <button id="tabOutline" class="reader-tab" type="button" role="tab" aria-selected="false" hidden>Contents</button>
+      </div>
+      <div id="thumbList" class="reader-thumbs"></div>
+      <nav id="outlineList" class="reader-outline" hidden aria-label="Contents"></nav>
+    </aside>
     <main id="readerScroll" class="reader-scroll" tabindex="0">
       <div id="readerPages" class="reader-pages"></div>
+      <p id="readerOpening" class="reader-opening" hidden></p>
       <section id="readerPrompt" class="reader-prompt" hidden aria-live="polite">
         <h1 id="promptTitle"></h1>
         <p id="promptText"></p>
@@ -44,6 +90,7 @@
         <div id="promptActions" class="reader-actions"></div>
       </section>
     </main>
+    </div>
     <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
     <script src="shared.js"></script>
     <script src="reader.js"></script>

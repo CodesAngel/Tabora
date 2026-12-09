@@ -35,7 +35,7 @@ const navigator = {
 
 const context = vm.createContext({ chrome, navigator, console, structuredClone, URL, setTimeout, clearTimeout });
 const source = `${fs.readFileSync("shared.js", "utf8")}
-globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo };`;
+globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, setLinkAnnotations };`;
 vm.runInContext(source, context);
 
 (async () => {
@@ -298,6 +298,26 @@ vm.runInContext(source, context);
   assert.deepEqual({ ...readerState.pdf }, { pages: 300 });
   assert.equal(api.linkSubtitle(readerState), "Local PDF · 300 pages");
   assert.equal(api.linkOpenUrl(readerState, false), "file:///C:/docs/reader.pdf");
+
+  // Highlights and pen strokes: bad entries are dropped, good ones survive saving and a restore.
+  assert.equal(api.cleanAnnotations(null), null);
+  assert.equal(api.cleanAnnotations({ highlights: [{ page: 2, color: "purple", rects: [[0.1, 0.1, 0.2, 0.02]] }] }), null);
+  assert.equal(api.cleanAnnotations({ strokes: [{ page: 2, color: "red", size: 0.004, points: [0.1] }] }), null);
+  const notes = api.cleanAnnotations({
+    highlights: [{ id: "h1", page: 2, color: "yellow", text: "  some   words ", rects: [[0.1, 0.1, 0.2, 0.02], [0.1, 0.12, -1, 0.02], "x"] }, { page: 0, color: "yellow", rects: [[0, 0, 1, 1]] }],
+    strokes: [{ id: "s1", page: 3, color: "red", size: 0.004, points: [0.1, 0.2, 0.3, 0.4] }]
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(notes)), {
+    highlights: [{ id: "h1", page: 2, color: "yellow", rects: [[0.1, 0.1, 0.2, 0.02]], text: "some words" }],
+    strokes: [{ id: "s1", page: 3, color: "red", size: 0.004, points: [0.1, 0.2, 0.3, 0.4] }]
+  });
+  await api.setLinkAnnotations(readerLink.id, notes);
+  readerState = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === readerLink.id);
+  assert.equal(readerState.annotations.highlights.length, 1);
+  assert.equal(readerState.annotations.strokes[0].page, 3);
+  await api.setLinkAnnotations(readerLink.id, null);
+  readerState = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === readerLink.id);
+  assert.equal(readerState.annotations, undefined);
 
   // A zoom you set by hand is kept with the page; zero means "fit width" and is not stored.
   assert.deepEqual({ ...api.cleanPdfInfo("5", "10", "150") }, { pages: 10, page: 5, zoom: 150 });

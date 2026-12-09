@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Page previews and contents in the PDF reader.** The new *Pages* button opens a side panel with small previews of every page (the current one is outlined; click one to go there) and, when the PDF has a table of contents, a *Contents* tab with its chapters and sections. The panel stays open or closed the way you left it.
+- **Highlights in the PDF reader.** Select text and pick one of four colours. Highlights stay after you close the PDF, follow zoom, and a click on one lets you change its colour or remove it. Highlights and drawings are saved in Tabora next to your reading position and are included in a backup. They are not written into the PDF file, and they are never put in shared boards or Rooms.
+- **Pen in the PDF reader.** The pencil button opens a pen bar with four colours, three thicknesses, an eraser, Undo (Ctrl+Z) and Done. Strokes are saved per page and scale with zoom.
+- **Fit page.** Shows a whole page on screen. *Fit width* is still there.
+- **Ctrl + scroll zooms the PDF.** In the reader, Ctrl + mouse wheel (or a trackpad pinch) and Ctrl + / Ctrl - zoom the PDF and no longer zoom the whole browser page. *Settings → Ctrl + scroll zooms the PDF* turns it off.
+
+### Changed
+
+- **Reader toolbar.** The title, page and zoom controls, and the tools now sit in three groups. The tools use icons, and the Pages button shows when the panel is open.
+- **Sharper pages at high zoom.** The reader draws at your screen's real detail, including browser zoom, instead of stopping at three times the screen size. Zoom steps now go up to 500%.
+- **No flash of page 1.** A PDF with a saved page stays hidden ("Opening at page 42…") until it has scrolled there, instead of showing page 1 for a moment first. The page box and the page preview list also show the saved page straight away. A resize while the file is still opening can no longer show the pages early.
+- **The page number follows what you see.** The reader counts the page that fills most of the screen as the current one, so jumping to a search match or using Fit page shows the right number.
+
 ## [3.3.0] - 2026-12-09
 
 ### Added
