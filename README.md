@@ -49,7 +49,11 @@
 - **Tips** point out one feature at a time, such as search, the popup or page shortcuts, and stop once you have used it or dismissed it (you can turn them off in *Settings → Appearance*).
 - **Real site icons** in Chromium browsers, read from the browser's own icon cache: no network request and no site-access prompt. Sites the browser has never visited keep a letter tile.
 - **PDF files from your computer.** Paste a path such as `C:\docs\book.pdf` to save it. Only `.pdf` files are accepted. Local paths are never shared in boards or Rooms.
-- **PDF reader that remembers your page.** A saved PDF (local or online) opens in Tabora's own reader. You can select and copy text, search with Ctrl+F, jump with page previews and a table of contents, fit a whole page, your zoom is remembered too, and you can highlight text and draw with a pen. Highlights and drawings are saved in Tabora, not in the PDF file. It saves the page you reach as you read, shows "Page 42 of 300" and a progress bar on the bookmark, and reopens on that page. The first time, your browser asks whether Tabora may read local files, or the one website an online PDF comes from. If it cannot read the file (moved, or file access is off), you can pick the file again. You can turn the reader off in *Settings*; the browser's own viewer then opens the PDF at the page you set under *Resume at page*. Only the page number and page count are stored, never the file.
+- **PDF reader that remembers your page.** A saved PDF (local or online) opens in Tabora's own reader. It saves the page you reach, shows "Page 42 of 300" and a progress bar on the bookmark, and reopens on that page without showing page 1 first. The first time, your browser asks whether Tabora may read local files, or the one website an online PDF comes from. You can turn the reader off in *Settings*; the browser's own viewer then opens the PDF at the page you set under *Resume at page*.
+  - **Reading:** zoom (remembered per PDF), fit width, fit page, page previews, a table of contents when the PDF has one, text selection and copy, and search with <kbd>Ctrl</kbd>+<kbd>F</kbd>.
+  - **Marking up:** highlight text in four colours, stick typed notes on a page, and draw with a pen (four colours, three thicknesses, eraser, undo). A Notes tab lists them all and jumps to each.
+  - **Zoom:** <kbd>Ctrl</kbd> + mouse wheel (or a trackpad pinch) zooms the PDF around the pointer instead of zooming the browser page. A setting turns this off.
+  - **Where it is stored:** only the page number, page count, zoom, highlights, notes and drawings are stored, in this browser profile. The PDF file is never copied or changed, so Brave's own viewer does not show your highlights. Local paths, highlights, notes and drawings are never shared in boards or Rooms.
 - **Link health check** finds links that are broken or have moved, and updates moved ones in one click.
 
 ### Make it yours
@@ -120,6 +124,16 @@ Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons listings are coming
 | <kbd>Esc</kbd> | Close search, menus and dialogs |
 
 Change the Quick Save shortcut under **Settings → General → Change**, or in your browser's extension shortcut settings.
+
+In the PDF reader:
+
+| Shortcut | Action |
+|---|---|
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> | Search in the PDF (<kbd>Enter</kbd> and <kbd>Shift</kbd>+<kbd>Enter</kbd> step through matches) |
+| <kbd>Ctrl</kbd> + wheel, <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> | Zoom the PDF (<kbd>Ctrl</kbd>+<kbd>0</kbd> fits the width) |
+| <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Zoom in, zoom out, fit width |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo the last highlight, note or stroke |
+| <kbd>Esc</kbd> | Leave the pen or note mode, close search or a note |
 
 ## Privacy
 
@@ -218,7 +232,7 @@ node tests/browser-smoke.js
   schemaVersion: 4,
   pages: [],           // { id, name, order, protected }
   boards: [],          // { id, pageId, name, column, columnOrder, color, icon, size, pinned, lastUsedAt, links: [] }
-                       // link: { id, title, url, favIconUrl, note, order, createdAt, pdf?: { page?, pages?, zoom? }, annotations?: { highlights?, strokes? } }
+                       // link: { id, title, url, favIconUrl, note, order, createdAt, pdf?: { page?, pages?, zoom? }, annotations?: { highlights?, strokes?, pins? } }
   trash: [],           // { id, type: "board" | "link", value, deletedAt, ... }
   recentlyOpened: [],  // the latest 50 opened links
   moods: [],           // saved page, theme and wallpaper combinations

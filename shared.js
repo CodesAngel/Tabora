@@ -426,6 +426,7 @@ const TABORA_MAX_HIGHLIGHTS = 5000;
 const TABORA_MAX_HIGHLIGHT_RECTS = 80;
 const TABORA_MAX_STROKES = 3000;
 const TABORA_MAX_STROKE_POINTS = 4000;
+const TABORA_MAX_PINS = 1000;
 
 function cleanUnit(value, max) {
   const number = Number(value);
@@ -463,15 +464,27 @@ function cleanStroke(item) {
   return points.length >= 2 && size ? { id: cleanNoteId(item.id), page, color: item.color, size, points } : null;
 }
 
-// link.annotations = { highlights?: [...], strokes?: [...] }, or null when there is nothing.
+// A typed note stuck on a page.
+function cleanPin(item) {
+  const page = Math.floor(Number(item?.page));
+  if (!(page >= 1 && page <= TABORA_MAX_PDF_PAGE)) return null;
+  const x = cleanUnit(item.x, 2);
+  const y = cleanUnit(item.y, 40);
+  const text = String(item.text || "").replace(/\r\n?/g, "\n").trim().slice(0, 2000);
+  return x === null || y === null || !text ? null : { id: cleanNoteId(item.id), page, x, y, text };
+}
+
+// link.annotations = { highlights?, strokes?, pins? }, or null when there is nothing.
 function cleanAnnotations(value) {
   if (!value || typeof value !== "object") return null;
   const highlights = (Array.isArray(value.highlights) ? value.highlights : []).slice(0, TABORA_MAX_HIGHLIGHTS).map(cleanHighlight).filter(Boolean);
   const strokes = (Array.isArray(value.strokes) ? value.strokes : []).slice(0, TABORA_MAX_STROKES).map(cleanStroke).filter(Boolean);
+  const pins = (Array.isArray(value.pins) ? value.pins : []).slice(0, TABORA_MAX_PINS).map(cleanPin).filter(Boolean);
   const notes = {};
   if (highlights.length) notes.highlights = highlights;
   if (strokes.length) notes.strokes = strokes;
-  return notes.highlights || notes.strokes ? notes : null;
+  if (pins.length) notes.pins = pins;
+  return notes.highlights || notes.strokes || notes.pins ? notes : null;
 }
 
 // The reader saves its highlights and strokes here.

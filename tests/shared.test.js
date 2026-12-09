@@ -311,6 +311,8 @@ vm.runInContext(source, context);
     highlights: [{ id: "h1", page: 2, color: "yellow", rects: [[0.1, 0.1, 0.2, 0.02]], text: "some words" }],
     strokes: [{ id: "s1", page: 3, color: "red", size: 0.004, points: [0.1, 0.2, 0.3, 0.4] }]
   });
+  const withPin = api.cleanAnnotations({ pins: [{ id: "p1", page: 5, x: 0.4, y: 0.6, text: "  remember this \n line two " }, { page: 5, x: 0.4, y: 0.6, text: "   " }, { page: 0, x: 0.1, y: 0.1, text: "bad page" }] });
+  assert.deepEqual(JSON.parse(JSON.stringify(withPin)), { pins: [{ id: "p1", page: 5, x: 0.4, y: 0.6, text: "remember this \n line two" }] });
   await api.setLinkAnnotations(readerLink.id, notes);
   readerState = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === readerLink.id);
   assert.equal(readerState.annotations.highlights.length, 1);

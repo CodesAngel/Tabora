@@ -24,6 +24,6 @@ Tabora uses the Manifest V3 WebExtensions platform.
 - Tabora has no account or sync backend. Each browser profile keeps a separate local workspace.
 - Use `.tabora` export/import to move pages and boards between browser profiles.
 - The optional `bookmarks` and website-access permissions remain optional in every supported WebExtensions build.
-- The PDF reader needs the optional `file:///*` permission and, in Chromium browsers, "Allow access to file URLs" for the extension. Brave has no `showOpenFilePicker`, so the reader reads the file by path, or asks you to pick it again. Not yet tested by hand in Firefox, where local file access is limited and the file picker is the likely route.
+- The PDF reader needs the optional `file:///*` permission for local PDFs and, in Chromium browsers, "Allow access to file URLs" for the extension. Online PDFs need an optional permission for that one website. Brave has no `showOpenFilePicker`, so the reader reads a local file by path, or asks you to pick it again. Highlights, notes and drawings are stored in Tabora, not in the file. Tested in Brave (real browser, automated); not yet tested by hand in Firefox, where local file access is limited and the file picker is the likely route.
 - Site icons come from the browser's icon cache (`favicon` permission) in Chromium browsers only. Firefox ignores that permission and shows the icon saved with the link, or a letter tile.
 - "Search the web" uses `search.query` where available and falls back to `search.search` in older Firefox versions.

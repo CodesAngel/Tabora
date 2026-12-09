@@ -51,13 +51,13 @@ class CdpClient {
 }
 
 // A small valid PDF: one line of text per page, with a correct cross-reference table.
-function makePdf(count) {
+function makePdf(count, tallFrom = Infinity) {
   // Two outline entries (contents): the first page, and the last page. Their objects come after the page objects.
   const outlineRoot = 4 + count * 2;
   const objects = [null, `<</Type/Catalog/Pages 2 0 R/Outlines ${outlineRoot} 0 R>>`, `<</Type/Pages/Count ${count}/Kids[${Array.from({ length: count }, (_, index) => `${4 + index * 2} 0 R`).join(" ")}]>>`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
   for (let index = 0; index < count; index += 1) {
     const content = `BT /F1 48 Tf 40 200 Td (Page ${index + 1}) Tj ET`;
-    objects[4 + index * 2] = `<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5 + index * 2} 0 R>>`;
+    objects[4 + index * 2] = `<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 ${index >= tallFrom ? 800 : 400}]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5 + index * 2} 0 R>>`;
     objects[5 + index * 2] = `<</Length ${content.length}>>\nstream\n${content}\nendstream`;
   }
   objects[outlineRoot] = `<</Type/Outlines/First ${outlineRoot + 1} 0 R/Last ${outlineRoot + 2} 0 R/Count 2>>`;
@@ -260,7 +260,12 @@ async function waitForTargets() {
     assert.deepEqual(last, expected, label);
   };
   await waitFor(secondRead.reader, `document.querySelectorAll(".reader-page")[3]?.querySelectorAll(".textLayer span").length > 0`, "the page 4 text layer");
-  await secondRead.reader.evaluate(`(() => { const span = document.querySelectorAll(".reader-page")[3].querySelector(".textLayer span"); const range = document.createRange(); range.selectNodeContents(span); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); })()`);
+  // The page can still be redrawn right after it opens (the side panel changes the width), which clears a selection; try again.
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await secondRead.reader.evaluate(`(() => { const span = document.querySelectorAll(".reader-page")[3]?.querySelector(".textLayer span"); if (!span) return; const range = document.createRange(); range.selectNodeContents(span); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); })()`);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    if (await secondRead.reader.evaluate(`!document.getElementById("markBar").hidden`)) break;
+  }
   await waitFor(secondRead.reader, `!document.getElementById("markBar").hidden`, "the highlight colour bar");
   await secondRead.reader.evaluate(`document.querySelector('[data-mark-color="green"]').click()`);
   await waitFor(secondRead.reader, `document.querySelectorAll(".reader-page")[3].querySelectorAll(".hl-green").length >= 1`, "the highlight to show");
@@ -292,6 +297,33 @@ async function waitForTargets() {
   await secondRead.reader.evaluate(`document.getElementById("penDone").click()`);
   assert.equal(await secondRead.reader.evaluate(`document.body.classList.contains("is-drawing")`), false);
   await notesBecome({ highlights: [], strokes: 1 }, "the restored stroke was not saved");
+
+  // Sticky notes: add one, type in it, see it in the Notes tab, open it from there, then delete it.
+  const savedPins = () => client.evaluate(`(async () => ((await getTaboraState()).boards[0].links[0].annotations?.pins || []).map((pin) => ({ page: pin.page, text: pin.text })))()`);
+  await secondRead.reader.evaluate(`document.getElementById("noteToggle").click()`);
+  assert.equal(await secondRead.reader.evaluate(`document.body.classList.contains("is-noting")`), true);
+  await secondRead.reader.evaluate(`(() => { const box = document.querySelectorAll(".reader-page")[3]; const r = box.getBoundingClientRect(); box.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.left + 80, clientY: r.top + 80 })); })()`);
+  await waitFor(secondRead.reader, `!document.getElementById("pinEditor").hidden && document.querySelectorAll(".pin").length === 1`, "the note editor");
+  await secondRead.reader.evaluate(`(() => { const text = document.getElementById("pinText"); text.value = "Check this later"; text.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  for (let attempt = 0; attempt < 40 && JSON.stringify(await savedPins()) !== JSON.stringify([{ page: 4, text: "Check this later" }]); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.deepEqual(await savedPins(), [{ page: 4, text: "Check this later" }]);
+  await secondRead.reader.evaluate(`document.getElementById("pinDone").click()`);
+  await secondRead.reader.evaluate(`document.getElementById("tabNotes").click()`);
+  await waitFor(secondRead.reader, `document.querySelectorAll(".note-row").length === 2`, "the Notes tab to list the note and the drawing");
+  assert.match(await secondRead.reader.evaluate(`document.getElementById("notesList").textContent`), /Check this later/);
+  // A tab that is not in front does not run its scroll updates.
+  await secondRead.reader.send("Page.bringToFront");
+  await secondRead.reader.evaluate(`document.getElementById("readerScroll").scrollTop = 0`);
+  await waitFor(secondRead.reader, `document.getElementById("pageInput").value === "1"`, "the page box to show page 1");
+  await secondRead.reader.evaluate(`[...document.querySelectorAll(".note-row")].find((row) => row.textContent.includes("Check this later")).querySelector(".note-open").click()`);
+  await waitFor(secondRead.reader, `document.getElementById("pageInput").value === "4"`, "the note to open its page");
+  await secondRead.reader.evaluate(`document.querySelector(".pin").click()`);
+  await waitFor(secondRead.reader, `!document.getElementById("pinEditor").hidden`, "the note to reopen");
+  await secondRead.reader.evaluate(`document.getElementById("pinDelete").click()`);
+  await waitFor(secondRead.reader, `document.querySelectorAll(".pin").length === 0`, "the note to go");
+  for (let attempt = 0; attempt < 40 && (await savedPins()).length; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.deepEqual(await savedPins(), []);
+  await secondRead.reader.evaluate(`document.getElementById("tabThumbs").click()`);
 
   // Page previews: the current page is marked, clicking a preview goes there, and the contents tab follows an outline entry.
   await secondRead.reader.evaluate(`(() => { const toggle = document.getElementById("sidebarToggle"); if (document.getElementById("readerSidebar").hidden) toggle.click(); })()`);
@@ -338,6 +370,21 @@ async function waitForTargets() {
     return { prevented: event.defaultPrevented, changed: document.getElementById("zoomLabel").textContent !== before };
   })()`);
   assert.deepEqual(wheelZoom, { prevented: true, changed: true });
+  // The spot under the pointer stays under it while zooming.
+  const focus = await secondRead.reader.evaluate(`(async () => {
+    const area = document.getElementById("readerScroll").getBoundingClientRect();
+    const x = area.left + area.width / 2;
+    const y = area.top + area.height / 2;
+    const boxes = [...document.querySelectorAll(".reader-page")];
+    const index = boxes.findIndex((box) => { const r = box.getBoundingClientRect(); return y >= r.top && y <= r.bottom; });
+    const fractions = () => { const r = boxes[index].getBoundingClientRect(); return { fx: (x - r.left) / r.width, fy: (y - r.top) / r.height }; };
+    const before = fractions();
+    document.getElementById("readerScroll").dispatchEvent(new WheelEvent("wheel", { ctrlKey: true, deltaY: -150, clientX: x, clientY: y, cancelable: true, bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const after = fractions();
+    return { index, dx: Math.abs(after.fx - before.fx), dy: Math.abs(after.fy - before.fy) };
+  })()`);
+  assert.ok(focus.index >= 0 && focus.dx < 0.03 && focus.dy < 0.03, `zoom moved the spot under the pointer (${JSON.stringify(focus)})`);
 
   // A zoom you set is saved with the page; fit width clears it.
   await secondRead.reader.evaluate(`document.getElementById("zoomOut").click()`);
@@ -352,7 +399,8 @@ async function waitForTargets() {
   // Opening at a saved page never shows page 1 first: watch every frame from the start of the load.
   // A long file makes the page measuring slow enough for a resize to land in the middle of it.
   const longPdfPath = path.join(os.tmpdir(), "tabora-smoke-long.pdf");
-  fs.writeFileSync(longPdfPath, makePdf(300));
+  // Pages from 100 on are twice as tall, so unmeasured pages above page 250 really do have a different height.
+  fs.writeFileSync(longPdfPath, makePdf(300, 100));
   const longLinkId = await client.evaluate(`(async () => {
     const board = (await getTaboraState()).boards[0];
     return (await addLink(board.id, { url: ${JSON.stringify(longPdfPath)}, pdfPage: 250 })).result.id;
@@ -376,6 +424,10 @@ async function waitForTargets() {
   await watcher.send("Page.navigate", { url: `${new URL("reader.html", page.url).href}?link=${longLinkId}` });
   await waitFor(watcher, `document.querySelectorAll(".reader-page canvas").length > 0 && document.getElementById("pageInput").value === "250"`, "the reader to open at page 250");
   await new Promise((resolve) => setTimeout(resolve, 500));
+  // The rest of the file is measured in the background; the view must stay on page 250 when that changes the heights.
+  await new Promise((resolve) => setTimeout(resolve, 2500));
+  const stayed = await watcher.evaluate(`(() => { const area = document.getElementById("readerScroll").getBoundingClientRect(); const box = document.querySelectorAll(".reader-page")[249].getBoundingClientRect(); return { page: document.getElementById("pageInput").value, onScreen: box.top < area.bottom && box.bottom > area.top }; })()`);
+  assert.deepEqual(stayed, { page: "250", onScreen: true });
   const frames = await watcher.evaluate(`window.__frames`);
   const shownAtTop = frames.filter((frame) => frame.visible && frame.top < 50);
   assert.ok(frames.length > 0, "no frames were recorded");

@@ -271,3 +271,36 @@ body.light-theme .reader-icon-button[aria-pressed="true"] { color: #0a7a52; }
 .mark-remove { margin-left: 4px; padding: 3px 10px; border: 0; border-radius: 999px; background: transparent; color: var(--reader-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .mark-remove[hidden] { display: none; }
 .mark-remove:hover { background: rgba(229, 57, 59, 0.2); }
+
+/* Sticky notes and the Notes tab. */
+.annot-pins { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.pin { position: absolute; width: 24px; height: 24px; padding: 0; border: 1px solid #b8860b; border-radius: 3px 3px 3px 0; background: linear-gradient(#ffe27a, #ffd24a); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); pointer-events: auto; cursor: pointer; }
+.pin::after { content: ""; position: absolute; inset: 6px 4px auto; height: 9px; background: repeating-linear-gradient(#8a6508 0 1.5px, transparent 1.5px 4.5px); opacity: 0.75; }
+.pin:hover, .pin:focus-visible { transform: scale(1.1); outline: 2px solid var(--reader-accent); outline-offset: 1px; }
+.is-noting .reader-page { cursor: copy; }
+.is-noting .textLayer { cursor: copy; }
+
+.pin-editor { position: fixed; z-index: 21; width: 270px; padding: 10px; border: 1px solid var(--reader-line); border-radius: 12px; background: var(--reader-bar); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+.pin-editor[hidden] { display: none; }
+.pin-editor textarea { display: block; width: 100%; min-height: 96px; padding: 8px; resize: vertical; border: 1px solid var(--reader-line); border-radius: 8px; background: transparent; color: var(--reader-text); font: inherit; line-height: 1.4; }
+.pin-editor textarea:focus-visible { outline: 2px solid var(--reader-accent); outline-offset: 1px; }
+.pin-actions { display: flex; justify-content: space-between; margin-top: 8px; }
+.pin-button { height: 30px; padding: 0 14px; border: 1px solid var(--reader-line); border-radius: 8px; background: transparent; color: var(--reader-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pin-button:hover { border-color: var(--reader-accent); }
+.pin-delete:hover { border-color: #e5393b; color: #e5393b; }
+
+.reader-notes { flex: 1 1 0; padding: 8px 6px 24px; overflow: auto; }
+.reader-notes[hidden] { display: none; }
+.notes-empty { margin: 14px 10px; color: var(--reader-muted); font-size: 13px; line-height: 1.5; }
+.note-row { display: flex; align-items: flex-start; gap: 2px; border-radius: 8px; }
+.note-row:hover { background: rgba(127, 140, 150, 0.14); }
+.note-open { display: flex; flex: 1; min-width: 0; align-items: flex-start; gap: 8px; padding: 7px 6px; border: 0; background: transparent; color: var(--reader-text); font: inherit; font-size: 13px; line-height: 1.35; text-align: left; cursor: pointer; }
+.note-open:focus-visible, .note-remove:focus-visible { outline: 2px solid var(--reader-accent); outline-offset: -2px; }
+.note-dot { flex: 0 0 12px; height: 12px; margin-top: 3px; border-radius: 50%; }
+.dot-yellow { background: #ffd600; } .dot-green { background: #3cc86e; } .dot-pink { background: #ff69b4; } .dot-blue { background: #46a0ff; }
+.dot-pin { border-radius: 3px; background: #ffd24a; border: 1px solid #b8860b; } .dot-pen { background: linear-gradient(135deg, #2563eb, #e5393b); }
+.note-text { min-width: 0; overflow-wrap: anywhere; }
+.note-text small { display: block; margin-top: 2px; color: var(--reader-muted); font-size: 11px; }
+.note-remove { flex: 0 0 24px; height: 24px; margin-top: 6px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--reader-muted); font-size: 16px; line-height: 1; cursor: pointer; opacity: 0; }
+.note-row:hover .note-remove, .note-remove:focus-visible { opacity: 1; }
+.note-remove:hover { color: #e5393b; }

@@ -4,6 +4,7 @@ Browser new-tab extension (MV3, plain JS, no build step). Progress and decisions
 
 ## Code map
 - `shared.js`: state, storage, link and URL helpers (loaded first everywhere).
+- `reader.html` / `reader.js` / `reader.css`: the PDF reader (pdf.js in `vendor/pdfjs/`, unmodified). Highlights, notes and strokes live in `link.annotations`; `cleanAnnotations` in `shared.js` validates them.
 - `dashboard.js` / `dashboard.html`: new-tab page. `features.js`: Workspace tools. `popup.js`: toolbar popup. `background.js`: service worker.
 - All state writes go through `updateTaboraState` (Web Lock). Never nest calls.
 
@@ -11,7 +12,10 @@ Browser new-tab extension (MV3, plain JS, no build step). Progress and decisions
 - `node tests/shared.test.js` and `node --test tests/background.test.js`.
 - Smoke test: start Edge with a throwaway profile, then run `node tests/browser-smoke.js`. Never use a real profile; the test erases boards.
   `msedge --remote-debugging-port=9333 --user-data-dir=<scratchpad>/edge-profile --load-extension=D:\Projects\Tabora --disable-sync --disable-features=msImplicitSignin,msEdgeSync --no-first-run`
-- Chrome 137+ ignores `--load-extension`. Use Edge or Chromium.
+- Chrome 137+ ignores `--load-extension`. Use Edge or Chromium. Brave also works: `brave.exe --remote-debugging-port=9334 --user-data-dir=<new folder> --load-extension=D:\Projects\Tabora --disable-sync --no-first-run <dashboard URL>` and `TABORA_DEBUG_PORT=9334`.
+- Open the dashboard URL when starting a fresh profile. Do not reuse a browser after a test was killed: stray reader tabs make later runs fail.
+- A fresh profile skips the online-PDF check, because the site permission prompt needs a person to click. `TABORA_SMOKE_TRACE=1` prints every evaluated expression.
+- Wait for a state in tests, never sleep a fixed time. Background tabs do not run scroll updates; call `Page.bringToFront` on the reader tab.
 
 ## CDP screenshot gotchas
 - Call `Page.bringToFront` first, or `Page.captureScreenshot` hangs.
