@@ -112,7 +112,11 @@ function renderRecentActivity() {
   for (const item of appState.recentlyOpened.slice(0, 20)) {
     featureNodes.recent.append(featureRow(item.title, `${item.pageName} / ${item.boardName} · opened ${formatRelativeTime(item.openedAt)}`, [{
       label: "Open",
-      run: async () => extensionApi.tabs.create({ url: item.url })
+      run: async () => {
+        const saved = appState.boards.flatMap((board) => board.links).find((link) => link.id === item.linkId);
+        const useReader = appState.settings.openPdfsInReader !== false && !appState.settings.incognitoMode;
+        await extensionApi.tabs.create({ url: (saved && linkOpenUrl(saved, useReader)) || item.url });
+      }
     }]));
   }
 }

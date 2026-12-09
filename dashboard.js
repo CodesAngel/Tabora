@@ -334,6 +334,16 @@ function createLinkRow(board, link) {
   domain.className = "private-detail";
   domain.textContent = linkSubtitle(link);
   copy.append(title, domain);
+  const progress = pdfProgressPercent(link);
+  if (progress) {
+    const bar = document.createElement("span");
+    bar.className = "pdf-progress";
+    bar.title = `${progress}% read`;
+    const fill = document.createElement("i");
+    fill.style.width = `${progress}%`;
+    bar.append(fill);
+    copy.append(bar);
+  }
   if (link.health?.status && link.health.status !== "ok") {
     const health = document.createElement("i");
     health.className = `link-health link-health-${link.health.status}`;
@@ -499,7 +509,7 @@ function renderRecentStrip() {
     if (link) items.push({ board, link });
     if (items.length === 8) break;
   }
-  const key = JSON.stringify(items.map(({ board, link }) => [board.id, link.id, link.title, link.url, link.favIconUrl]));
+  const key = JSON.stringify(items.map(({ board, link }) => [board.id, link.id, link.title, link.url, link.favIconUrl, link.pdf?.page]));
   if (key === recentStripKey) return;
   recentStripKey = key;
   nodes.recentStrip.hidden = !items.length;
@@ -511,7 +521,8 @@ function renderRecentStrip() {
     chip.dataset.boardId = board.id;
     chip.title = `${link.title} · ${board.name}`;
     const title = document.createElement("span");
-    title.textContent = link.title || getDomain(link.url);
+    const resumePage = isPdfUrl(link.url) ? cleanPdfPage(link.pdf?.page) : 0;
+    title.textContent = `${link.title || getDomain(link.url)}${resumePage ? ` · p. ${resumePage}` : ""}`;
     chip.append(faviconNode(link), title);
     return chip;
   }));
@@ -1001,7 +1012,7 @@ async function openSingleLink(link) {
   try {
     const board = appState.boards.find((item) => item.links.some((candidate) => candidate.id === link.id));
     if (board && !incognito) recordLinkOpenedInBackground(board.id, link.id);
-    const url = linkOpenUrl(link) || link.url;
+    const url = linkOpenUrl(link, appState.settings.openPdfsInReader !== false && !incognito) || link.url;
     if (incognito) {
       await extensionApi.windows.create({ url, incognito: true, focused: true });
     } else if (appState.settings.openLinksInNewTab) {

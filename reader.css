@@ -1,0 +1,140 @@
+:root {
+  --reader-bg: #14181c;
+  --reader-bar: #1d2329;
+  --reader-text: #e9eef2;
+  --reader-muted: #9aa7b2;
+  --reader-line: #2c353d;
+  --reader-accent: #0ce792;
+  --reader-accent-text: #06271a;
+  --reader-page-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+body.light-theme {
+  --reader-bg: #e8edf1;
+  --reader-bar: #ffffff;
+  --reader-text: #1d2630;
+  --reader-muted: #5c6b78;
+  --reader-line: #d3dbe2;
+  --reader-page-shadow: 0 4px 18px rgba(40, 60, 80, 0.2);
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+.reader-body {
+  display: flex;
+  flex-direction: column;
+  background: var(--reader-bg);
+  color: var(--reader-text);
+  font-family: "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+}
+
+.reader-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 16px;
+  background: var(--reader-bar);
+  border-bottom: 1px solid var(--reader-line);
+}
+
+.reader-brand { border-radius: 6px; flex: 0 0 auto; }
+
+.reader-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.reader-controls { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.reader-controls[hidden] { display: none; }
+
+.reader-divider { width: 1px; height: 22px; margin: 0 6px; background: var(--reader-line); }
+
+.reader-button {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--reader-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--reader-text);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.reader-text-button { font-size: 13px; font-weight: 700; }
+.reader-button:hover { border-color: var(--reader-accent); }
+.reader-button:focus-visible, .reader-page-input:focus-visible, .reader-scroll:focus-visible { outline: 2px solid var(--reader-accent); outline-offset: 2px; }
+.reader-primary { border-color: var(--reader-accent); background: var(--reader-accent); color: var(--reader-accent-text); font-size: 13px; font-weight: 800; }
+
+.reader-page-input {
+  width: 64px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--reader-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--reader-text);
+  font: inherit;
+  text-align: center;
+}
+
+.reader-page-total, .reader-zoom-label { min-width: 52px; color: var(--reader-muted); font-variant-numeric: tabular-nums; }
+.reader-zoom-label { min-width: 46px; text-align: center; }
+
+.reader-scroll { position: relative; flex: 1 1 auto; overflow: auto; padding: 18px 16px 48px; }
+.reader-scroll.is-drop { outline: 3px dashed var(--reader-accent); outline-offset: -10px; }
+
+.reader-pages { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+
+.reader-page {
+  position: relative;
+  flex: 0 0 auto;
+  background: #fff;
+  box-shadow: var(--reader-page-shadow);
+}
+
+.reader-page canvas { display: block; }
+
+.reader-page-number {
+  position: absolute;
+  inset: auto 8px 6px auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 11px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+
+.reader-page:hover .reader-page-number { opacity: 1; }
+
+.reader-prompt { max-width: 560px; margin: 8vh auto 0; padding: 28px; border: 1px solid var(--reader-line); border-radius: 14px; background: var(--reader-bar); }
+.reader-prompt[hidden] { display: none; }
+.reader-prompt h1 { margin: 0 0 8px; font-size: 20px; }
+.reader-prompt p { margin: 0 0 18px; color: var(--reader-muted); line-height: 1.5; overflow-wrap: anywhere; }
+.reader-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.reader-password { display: flex; gap: 10px; margin-bottom: 18px; }
+.reader-password[hidden] { display: none; }
+.reader-password input { flex: 1; height: 34px; padding: 0 10px; border: 1px solid var(--reader-line); border-radius: 8px; background: transparent; color: var(--reader-text); font: inherit; }
+
+@media (max-width: 720px) {
+  .reader-bar { flex-wrap: wrap; }
+  .reader-controls { flex-wrap: wrap; width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-page-number { transition: none; }
+}

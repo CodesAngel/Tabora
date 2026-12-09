@@ -6,6 +6,7 @@ const storage = {};
 let storageDelayMs = 0;
 const pause = () => (storageDelayMs ? new Promise((resolve) => setTimeout(resolve, storageDelayMs)) : Promise.resolve());
 const chrome = {
+  runtime: { getURL: (path) => `chrome-extension://test/${path}` },
   storage: {
     local: {
       async get(keys) {
@@ -34,7 +35,7 @@ const navigator = {
 
 const context = vm.createContext({ chrome, navigator, console, structuredClone, URL, setTimeout, clearTimeout });
 const source = `${fs.readFileSync("shared.js", "utf8")}
-globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain };`;
+globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo };`;
 vm.runInContext(source, context);
 
 (async () => {
@@ -278,6 +279,27 @@ vm.runInContext(source, context);
   pdfState = await api.getTaboraState();
   savedPdf = pdfState.boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === pdfLink.id);
   assert.equal(savedPdf.pdf, undefined);
+
+  // The reader saves where you stopped and how long the file is.
+  assert.deepEqual({ ...api.cleanPdfInfo("42", "300") }, { pages: 300, page: 42 });
+  assert.deepEqual({ ...api.cleanPdfInfo("1", "300") }, { pages: 300 });
+  assert.deepEqual({ ...api.cleanPdfInfo("400", "300") }, { pages: 300 });
+  assert.equal(api.cleanPdfInfo("abc", "x"), null);
+  const readerLink = (await api.addLink(pdfBoard.id, { url: "C:\\docs\\reader.pdf" })).result;
+  await api.setLinkPdfProgress(readerLink.id, 42, 300);
+  let readerState = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === readerLink.id);
+  assert.deepEqual({ ...readerState.pdf }, { pages: 300, page: 42 });
+  assert.equal(api.pdfProgressPercent(readerState), 14);
+  assert.equal(api.linkSubtitle(readerState), "Local PDF · Page 42 of 300");
+  assert.equal(api.linkOpenUrl(readerState, true), `chrome-extension://test/reader.html?link=${readerLink.id}`);
+  assert.equal(api.linkOpenUrl(readerState, false), "file:///C:/docs/reader.pdf#page=42");
+  await api.setLinkPdfProgress(readerLink.id, 1, 300);
+  readerState = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === readerLink.id);
+  assert.deepEqual({ ...readerState.pdf }, { pages: 300 });
+  assert.equal(api.linkSubtitle(readerState), "Local PDF · 300 pages");
+  assert.equal(api.linkOpenUrl(readerState, false), "file:///C:/docs/reader.pdf");
+  // An online PDF opens in the browser's viewer even with the reader on.
+  assert.equal(api.linkOpenUrl({ id: "x", url: "https://example.com/a.pdf", pdf: { page: 5 } }, true), "https://example.com/a.pdf#page=5");
 
   // Local paths never go into a shared package.
   await api.addLink(pdfBoard.id, { url: "C:\\docs\\private.pdf" });
