@@ -104,6 +104,7 @@
         <label for="linkUrl">URL</label>
         <div class="link-url-actions"><input id="linkUrl" class="dark-input" type="text" placeholder="https://example.com" aria-describedby="linkFetchStatus" required><button id="fetchLinkDetails" class="secondary-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5.3"></path><path d="M20 4v7h-7"></path></svg>Fetch details</button></div>
         <p id="linkFetchStatus" class="link-fetch-status" aria-live="polite" hidden></p>
+        <div id="linkPdfField" hidden><label for="linkPdfPage">Resume at page <span>optional</span></label><input id="linkPdfPage" class="dark-input" type="number" min="1" max="100000" step="1" inputmode="numeric" placeholder="1"></div>
         <label for="linkNote">Note <span>optional</span></label><textarea id="linkNote" class="dark-input" placeholder="Why this link matters" maxlength="2000"></textarea>
         <input id="linkBoardId" type="hidden"><input id="editingLinkId" type="hidden">
         <footer class="dialog-footer"><button class="secondary-button" type="button" data-close-dialog="linkDialog">Cancel</button><button class="accent-button" type="submit">Save link</button></footer>

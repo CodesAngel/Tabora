@@ -28,6 +28,8 @@ const nodes = {
   linkTitle: document.querySelector("#linkTitle"),
   linkUrl: document.querySelector("#linkUrl"),
   linkNote: document.querySelector("#linkNote"),
+  linkPdfField: document.querySelector("#linkPdfField"),
+  linkPdfPage: document.querySelector("#linkPdfPage"),
   fetchLinkDetails: document.querySelector("#fetchLinkDetails"),
   linkFetchStatus: document.querySelector("#linkFetchStatus"),
   linkBoardId: document.querySelector("#linkBoardId"),
@@ -330,7 +332,7 @@ function createLinkRow(board, link) {
   title.textContent = link.title;
   const domain = document.createElement("small");
   domain.className = "private-detail";
-  domain.textContent = link.note || getDomain(link.url);
+  domain.textContent = linkSubtitle(link);
   copy.append(title, domain);
   if (link.health?.status && link.health.status !== "ok") {
     const health = document.createElement("i");
@@ -633,11 +635,18 @@ function openLinkDialog(boardId, link = null) {
   nodes.linkTitle.value = link?.title || "";
   nodes.linkUrl.value = link?.url || "";
   nodes.linkNote.value = link?.note || "";
+  nodes.linkPdfPage.value = link?.pdf?.page || "";
+  syncLinkPdfField();
   dialogLinkMetadata = link?.favIconUrl ? { favIconUrl: link.favIconUrl, url: link.url } : null;
   setLinkFetchStatus("");
   document.querySelector("#linkDialogTitle").textContent = link ? "Edit link" : "Add link";
   nodes.linkDialog.showModal();
   (link ? nodes.linkTitle : nodes.linkUrl).focus();
+}
+
+// "Resume at page" only makes sense for PDF links.
+function syncLinkPdfField() {
+  nodes.linkPdfField.hidden = !isPdfUrl(normalizeUrl(nodes.linkUrl.value));
 }
 
 function closeInlineLinkEditor() {
@@ -677,7 +686,9 @@ async function readHtmlHead(response, maxBytes = METADATA_MAX_BYTES) {
 }
 
 async function fetchLinkMetadata(url) {
-  const fallback = { title: getDomain(url), note: "", favIconUrl: "", fetched: false };
+  const fallback = { title: defaultLinkTitle(url), note: "", favIconUrl: "", fetched: false };
+  // A file on this computer has no page to read.
+  if (isLocalPdfUrl(url)) return fallback;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
 
@@ -746,7 +757,7 @@ async function mapWithConcurrency(items, limit, mapper) {
 }
 
 async function enrichLinksWithMetadata(links) {
-  const validLinks = links.filter((link) => normalizeUrl(link.url));
+  const validLinks = links.filter((link) => normalizeUrl(link.url) && !isLocalPdfUrl(normalizeUrl(link.url)));
   if (!validLinks.length) return { links, fetchedCount: 0, accessGranted: true };
   const accessGranted = await requestLinkMetadataAccess();
   if (!accessGranted) return { links, fetchedCount: 0, accessGranted: false };
@@ -800,7 +811,7 @@ function showInlineLinkDetails(editor, url, metadata) {
   const noteInput = form.elements.note;
   const count = editor.querySelector(".inline-link-count");
   urlInput.value = url;
-  titleInput.value = metadata.title || getDomain(url);
+  titleInput.value = metadata.title || defaultLinkTitle(url);
   noteInput.value = metadata.note || "";
   count.textContent = String(2000 - noteInput.value.length);
   noteInput.addEventListener("input", () => { count.textContent = String(2000 - noteInput.value.length); });
@@ -855,7 +866,7 @@ function openInlineLinkEditor(boardId) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const url = normalizeUrl(input.value);
-    if (!url) { showToast("Enter a valid web address"); input.focus(); return; }
+    if (!url) { showToast(invalidLinkMessage(input.value)); input.focus(); return; }
     editor.innerHTML = '<div class="inline-link-fetching" role="status"><span class="fetch-spinner" aria-hidden="true"></span><strong>Fetching title...</strong></div>';
     const [enriched] = await Promise.all([
       enrichLinksWithMetadata([{ url: url, title: "", note: "", favIconUrl: "" }]),
@@ -964,7 +975,8 @@ function boardMenuItems(board) {
   return items;
 }
 
-const PRIVATE_OPENING_HELP = "Private opening is unavailable. Allow Tabora in private windows from your browser's extension settings.";
+const LOCAL_FILE_HELP = "Could not open this PDF. In your browser's extension settings, turn on \"Allow access to file URLs\" for Tabora.";
+const PRIVATE_OPENING_HELP ="Private opening is unavailable. Allow Tabora in private windows from your browser's extension settings.";
 
 async function openBoard(board) {
   const incognito = appState.settings.incognitoMode;
@@ -989,16 +1001,18 @@ async function openSingleLink(link) {
   try {
     const board = appState.boards.find((item) => item.links.some((candidate) => candidate.id === link.id));
     if (board && !incognito) recordLinkOpenedInBackground(board.id, link.id);
+    const url = linkOpenUrl(link) || link.url;
     if (incognito) {
-      await extensionApi.windows.create({ url: link.url, incognito: true, focused: true });
+      await extensionApi.windows.create({ url, incognito: true, focused: true });
     } else if (appState.settings.openLinksInNewTab) {
-      await extensionApi.tabs.create({ url: link.url, active: true });
+      await extensionApi.tabs.create({ url, active: true });
     } else {
-      await extensionApi.tabs.update({ url: link.url });
+      await extensionApi.tabs.update({ url });
     }
   } catch (error) {
     console.error("Could not open link", error);
-    showToast(incognito ? PRIVATE_OPENING_HELP : "Could not open this link", "warning");
+    if (isLocalPdfUrl(link.url)) showToast(LOCAL_FILE_HELP, "warning");
+    else showToast(incognito ? PRIVATE_OPENING_HELP : "Could not open this link", "warning");
   }
 }
 
@@ -1273,12 +1287,12 @@ nodes.boardForm.addEventListener("submit", async (event) => {
 
 nodes.linkForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  let values = { title: nodes.linkTitle.value, url: nodes.linkUrl.value, note: nodes.linkNote.value };
+  let values = { title: nodes.linkTitle.value, url: nodes.linkUrl.value, note: nodes.linkNote.value, pdfPage: nodes.linkPdfPage.value };
   const normalizedUrl = normalizeUrl(values.url);
-  if (!normalizedUrl) { showToast("Enter a valid web address"); return; }
+  if (!normalizedUrl) { showToast(invalidLinkMessage(values.url)); return; }
   values.url = normalizedUrl;
   values.favIconUrl = dialogLinkMetadata?.url === normalizedUrl ? dialogLinkMetadata.favIconUrl : "";
-  if (!nodes.editingLinkId.value && !dialogLinkMetadata) {
+  if (!nodes.editingLinkId.value && !dialogLinkMetadata && !isLocalPdfUrl(normalizedUrl)) {
     nodes.fetchLinkDetails.disabled = true;
     setLinkFetchStatus("Requesting access and fetching details...");
     const enriched = await enrichLinksWithMetadata([values]);
@@ -1303,11 +1317,13 @@ nodes.linkForm.addEventListener("submit", async (event) => {
 nodes.linkUrl.addEventListener("input", () => {
   const normalizedUrl = normalizeUrl(nodes.linkUrl.value);
   if (dialogLinkMetadata && dialogLinkMetadata.url !== normalizedUrl) dialogLinkMetadata = null;
+  syncLinkPdfField();
 });
 
 nodes.fetchLinkDetails.addEventListener("click", async () => {
   const url = normalizeUrl(nodes.linkUrl.value);
-  if (!url) { setLinkFetchStatus("Enter a valid web address first.", "warning"); nodes.linkUrl.focus(); return; }
+  if (!url) { setLinkFetchStatus(`${invalidLinkMessage(nodes.linkUrl.value)} first.`, "warning"); nodes.linkUrl.focus(); return; }
+  if (isLocalPdfUrl(url)) { setLinkFetchStatus("Files on your computer have no details to fetch. The title comes from the file name."); return; }
 
   nodes.fetchLinkDetails.disabled = true;
   setLinkFetchStatus("Allow site access in your browser to fetch link details.");
@@ -1424,7 +1440,7 @@ function renderSearchResults() {
     const title = document.createElement("strong");
     title.textContent = link.title || getDomain(link.url) || link.url;
     const detail = document.createElement("small");
-    detail.textContent = link.note || getDomain(link.url) || link.url;
+    detail.textContent = linkSubtitle(link) || link.url;
     copy.append(title, detail);
 
     const boardName = document.createElement("span");

@@ -118,7 +118,8 @@ function renderRecentActivity() {
 }
 
 async function checkAllLinks() {
-  const links = appState.boards.flatMap((board) => board.links.map((link) => ({ board, link })));
+  // Files on this computer cannot be checked over the network.
+  const links = appState.boards.flatMap((board) => board.links.filter((link) => !isLocalPdfUrl(link.url)).map((link) => ({ board, link })));
   featureNodes.organizeResults.innerHTML = `<div class="feature-progress"><span></span><strong>Checking ${countLabel(links.length, "link")}…</strong></div>`;
   const results = [];
   async function checkEntry(entry) {
@@ -379,7 +380,7 @@ async function joinRoomPackage() {
           note: String(link.note || "").slice(0, 2000),
           order: linkIndex,
           createdAt: Date.now()
-        })).filter((link) => link.url);
+        })).filter((link) => link.url && !isLocalPdfUrl(link.url));
         state.boards.push({
           id: makeId("board"),
           pageId,

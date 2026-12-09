@@ -163,6 +163,9 @@ function normalizeState(value) {
     board.links = Array.isArray(board.links) ? board.links : [];
     for (const link of board.links) {
       link.health = link.health && typeof link.health === "object" ? link.health : null;
+      const pdfPage = isPdfUrl(link.url) ? cleanPdfPage(link.pdf?.page) : 0;
+      if (pdfPage) link.pdf = { page: pdfPage };
+      else delete link.pdf;
       if (!isValidTimestamp(link.createdAt)) {
         const fromId = timestampFromId(link.id);
         if (fromId) link.createdAt = fromId;
@@ -333,9 +336,94 @@ function cleanName(value, fallback) {
   return String(value || "").trim().slice(0, 60) || fallback;
 }
 
+const TABORA_MAX_PDF_PAGE = 100000;
+
+// "C:\docs\a.pdf", "\\server\share\a.pdf" and "file:///C:/docs/a.pdf" are local paths.
+function looksLikeLocalPath(value) {
+  return /^"?(?:[a-z]:[\\/]|\\\\|file:)/i.test(String(value || "").trim());
+}
+
+// Only PDF files can be saved from the computer. Anything else on disk is rejected.
+function normalizeLocalPdf(value) {
+  const text = String(value || "").trim().replace(/^"(.*)"$/, "$1").trim();
+  let href = "";
+  if (/^file:/i.test(text)) {
+    href = text;
+  } else {
+    const parts = text.replace(/\\/g, "/").split("/");
+    const encode = (segments) => segments.map(encodeURIComponent).join("/");
+    if (/^[a-z]:$/i.test(parts[0])) {
+      href = `file:///${parts[0]}/${encode(parts.slice(1))}`;
+    } else if (parts[0] === "" && parts[1] === "" && parts[2] && parts.length > 4) {
+      href = `file://${parts[2]}/${encode(parts.slice(3))}`;
+    }
+  }
+  if (!href) return "";
+  try {
+    const url = new URL(href);
+    if (url.protocol !== "file:") return "";
+    url.hash = "";
+    url.search = "";
+    if (/%2f|%5c/i.test(url.pathname)) return "";
+    const name = url.pathname.split("/").pop();
+    if (!/\.pdf$/i.test(name) || name.length <= 4) return "";
+    return url.href.replace(/^file:\/\/\/([a-z]):/, (match, drive) => `file:///${drive.toUpperCase()}:`);
+  } catch {
+    return "";
+  }
+}
+
+function isLocalPdfUrl(value) {
+  return /^file:/i.test(String(value || ""));
+}
+
+function isPdfUrl(value) {
+  try {
+    return /\.pdf$/i.test(new URL(value).pathname);
+  } catch {
+    return false;
+  }
+}
+
+function cleanPdfPage(value) {
+  const page = Math.floor(Number(value));
+  return Number.isFinite(page) && page > 1 ? Math.min(page, TABORA_MAX_PDF_PAGE) : 0;
+}
+
+// The browser's PDF viewer opens at the page given in the address fragment.
+function linkOpenUrl(link) {
+  const url = normalizeUrl(link?.url);
+  const page = url && isPdfUrl(url) ? cleanPdfPage(link.pdf?.page) : 0;
+  return page ? `${url}#page=${page}` : url;
+}
+
+function localPdfTitle(url) {
+  try {
+    return decodeURIComponent(new URL(url).pathname.split("/").pop()).replace(/\.pdf$/i, "") || "PDF";
+  } catch {
+    return "PDF";
+  }
+}
+
+function defaultLinkTitle(url) {
+  return isLocalPdfUrl(url) ? localPdfTitle(url) : getDomain(url);
+}
+
+function linkSubtitle(link) {
+  if (link.note) return link.note;
+  const page = isPdfUrl(link.url) ? cleanPdfPage(link.pdf?.page) : 0;
+  const base = getDomain(link.url);
+  return page ? `${base} · Page ${page}` : base;
+}
+
+function invalidLinkMessage(value) {
+  return looksLikeLocalPath(value) ? "Only .pdf files can be saved from your computer" : "Enter a valid web address";
+}
+
 function normalizeUrl(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
+  if (looksLikeLocalPath(raw)) return normalizeLocalPdf(raw);
   // "localhost:3000" looks like a scheme but is a host and port.
   const hasScheme = /^[a-z][a-z\d+.-]*:/i.test(raw) && !/^[^:/]+:\d+(?:[/?#]|$)/.test(raw);
   const candidate = hasScheme ? raw : `https://${raw}`;
@@ -366,6 +454,7 @@ function safeFavIconUrl(value) {
 }
 
 function getDomain(value) {
+  if (isLocalPdfUrl(value)) return "Local PDF";
   try {
     return new URL(value).hostname.replace(/^www\./, "");
   } catch {
@@ -375,7 +464,8 @@ function getDomain(value) {
 
 function sharedLinkSnapshot(link, index) {
   const url = normalizeUrl(link?.url);
-  if (!url) return null;
+  // Paths on this computer never leave it.
+  if (!url || isLocalPdfUrl(url)) return null;
   return {
     title: cleanName(link.title, getDomain(url)),
     url,
@@ -542,7 +632,7 @@ function parseTaboraBackup(value) {
         .map((link, index) => ({
           ...link,
           id: TABORA_ID_PATTERN.test(String(link.id)) ? String(link.id) : makeId("link"),
-          title: cleanName(link.title, getDomain(normalizeUrl(link.url))),
+          title: cleanName(link.title, defaultLinkTitle(normalizeUrl(link.url))),
           url: normalizeUrl(link.url),
           favIconUrl: safeFavIconUrl(link.favIconUrl),
           note: String(link.note || "").trim().slice(0, 2000),
@@ -668,7 +758,7 @@ function createBoardInState(state, pageId, name, links = [], placement = null) {
     links: links
       .map((link) => ({
         id: link.id || makeId("link"),
-        title: cleanName(link.title, getDomain(link.url)),
+        title: cleanName(link.title, defaultLinkTitle(normalizeUrl(link.url))),
         url: normalizeUrl(link.url),
         favIconUrl: safeFavIconUrl(link.favIconUrl),
         note: String(link.note || "").trim().slice(0, 2000),
@@ -800,13 +890,15 @@ async function addLink(boardId, values) {
     if (duplicate) return { duplicate: true, ...duplicate };
     const link = {
       id: makeId("link"),
-      title: cleanName(values.title, getDomain(url)),
+      title: cleanName(values.title, defaultLinkTitle(url)),
       url,
       favIconUrl: safeFavIconUrl(values.favIconUrl),
       note: String(values.note || "").trim().slice(0, 2000),
       order: board.links.length,
       createdAt: Date.now()
     };
+    const pdfPage = isPdfUrl(url) ? cleanPdfPage(values.pdfPage) : 0;
+    if (pdfPage) link.pdf = { page: pdfPage };
     board.links.push(link);
     board.lastUsedAt = Date.now();
     return link;
@@ -825,6 +917,9 @@ async function updateLink(boardId, linkId, values) {
     link.title = cleanName(values.title, link.title);
     link.note = String(values.note || "").trim().slice(0, 2000);
     if (Object.hasOwn(values, "favIconUrl")) link.favIconUrl = safeFavIconUrl(values.favIconUrl);
+    const pdfPage = isPdfUrl(link.url) ? cleanPdfPage(Object.hasOwn(values, "pdfPage") ? values.pdfPage : link.pdf?.page) : 0;
+    if (pdfPage) link.pdf = { page: pdfPage };
+    else delete link.pdf;
   });
 }
 
@@ -1000,7 +1095,7 @@ async function saveCurrentWindowAsBoard(pageId, name) {
 }
 
 async function openLinks(links, incognito = false) {
-  const urls = links.map((link) => normalizeUrl(link.url)).filter(Boolean);
+  const urls = links.map(linkOpenUrl).filter(Boolean);
   if (!urls.length) return;
   if (incognito) {
     await taboraApi.windows.create({ url: urls, incognito: true, focused: true });
@@ -1076,7 +1171,7 @@ function boardMatches(board, query) {
 // Chromium serves the site icons it has cached from the extension's own origin ("favicon" permission):
 // no network request and no site access. Firefox has no equivalent, so it keeps the saved icon or the letter tile.
 function browserFaviconUrl(pageUrl, size = 32) {
-  if (globalThis.location?.protocol !== "chrome-extension:" || !normalizeUrl(pageUrl)) return "";
+  if (globalThis.location?.protocol !== "chrome-extension:" || !normalizeUrl(pageUrl) || isLocalPdfUrl(pageUrl)) return "";
   const url = new URL("/_favicon/", location.origin);
   url.searchParams.set("pageUrl", pageUrl);
   url.searchParams.set("size", String(size));
@@ -1131,6 +1226,12 @@ function imageFaviconNode(link, source, onFailure) {
 }
 
 function faviconNode(link) {
+  if (isLocalPdfUrl(link.url)) {
+    const icon = document.createElement("span");
+    icon.className = "favicon pdf-icon";
+    icon.textContent = "PDF";
+    return icon;
+  }
   const savedIconNode = () => (link.favIconUrl ? imageFaviconNode(link, link.favIconUrl, () => letterFaviconNode(link)) : letterFaviconNode(link));
   const browserSource = browserFaviconUrl(link.url);
   if (!browserSource) return savedIconNode();

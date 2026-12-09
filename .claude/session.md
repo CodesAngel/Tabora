@@ -82,6 +82,12 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - Workspace tools: 6 views (the Knowledge graph was removed), `showFeatureView`, `renderOverviewStatus`, Rooms split into share and join fields (`#roomShareCode`, `#roomSharePassword`, `#roomCode`, `#roomPassword`).
 - `normalizeUrl` rejects hosts with spaces, and bare words without a dot.
 
+### Local PDF links, step 1 (branch `feature/local-pdf-links`, in CHANGELOG [Unreleased])
+- `normalizeUrl` accepts `C:\x.pdf`, UNC paths and `file:///…pdf` only (`normalizeLocalPdf`); other local files are refused. `isLocalPdfUrl`, `isPdfUrl`, `linkOpenUrl` (adds `#page=N`), `linkSubtitle`, `defaultLinkTitle`, `invalidLinkMessage` live in `shared.js`.
+- `link.pdf = { page }` is optional. The link dialog has a "Resume at page" field (`#linkPdfField`). Local PDFs get a PDF icon, skip metadata fetch and Link health, and are left out of shared boards and Rooms.
+- Smoke test saves a PDF through the dialog and checks the opened tab ends in `#page=3`. Passes on Edge and on Brave (throwaway profile, `--load-extension` still works there).
+- **Step 2 not started:** built-in reader with pdf.js and automatic resume. Needs a spike first: can a Tabora page read a local file in Brave (file picker handle in IndexedDB, or `file://` fetch)? Plan: vendor pdf.js in `vendor/pdfjs/`, `reader.html` + `reader.js`, save `pdf.page` and `pdf.pages` on scroll and `pagehide`.
+
 ### Open questions and follow-ups
 - [ ] Test by hand in **Firefox**: favicon fallback, `search.search` fallback, and the new popup.
 - [ ] Test by hand: commit a bookmark import from the onboarding card (it asks for site access).

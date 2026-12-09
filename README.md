@@ -48,6 +48,7 @@
 - **Recently opened** links sit in a row above your boards (you can hide it in *Settings → Appearance*).
 - **Tips** point out one feature at a time, such as search, the popup or page shortcuts, and stop once you have used it or dismissed it (you can turn them off in *Settings → Appearance*).
 - **Real site icons** in Chromium browsers, read from the browser's own icon cache: no network request and no site-access prompt. Sites the browser has never visited keep a letter tile.
+- **PDF files from your computer.** Paste a path such as `C:\docs\book.pdf` to save it. Only `.pdf` files are accepted. Set *Resume at page* on a PDF link and it opens at that page. Local paths are never shared in boards or Rooms.
 - **Link health check** finds links that are broken or have moved, and updates moved ones in one click.
 
 ### Make it yours
@@ -212,7 +213,7 @@ node tests/browser-smoke.js
   schemaVersion: 4,
   pages: [],           // { id, name, order, protected }
   boards: [],          // { id, pageId, name, column, columnOrder, color, icon, size, pinned, lastUsedAt, links: [] }
-                       // link: { id, title, url, favIconUrl, note, order, createdAt }
+                       // link: { id, title, url, favIconUrl, note, order, createdAt, pdf?: { page } }
   trash: [],           // { id, type: "board" | "link", value, deletedAt, ... }
   recentlyOpened: [],  // the latest 50 opened links
   moods: [],           // saved page, theme and wallpaper combinations
