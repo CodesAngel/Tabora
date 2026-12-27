@@ -1001,7 +1001,10 @@ async function waitForTargets() {
     return board.id;
   })()`);
   await client.send("Page.reload", { ignoreCache: true });
-  await new Promise((resolve) => setTimeout(resolve, 1600));
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    if (await client.evaluate(`typeof getTaboraState === "function"`).catch(() => false)) break;
+  }
   const persisted = await client.evaluate(`(async () => {
     const state = await getTaboraState();
     const board = state.boards.find((item) => item.id === ${JSON.stringify(persistenceId)});
