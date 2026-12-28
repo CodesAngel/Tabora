@@ -4,7 +4,7 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** 3.5.2 is on `main`. It still needs its `v3.5.2` tag and GitHub release (cloud sessions cannot push tags) and is not published to a store. No CI runs on GitHub, so run the tests by hand.
+**State:** 3.6.0 is prepared on `claude/vibrant-lovelace-gy7lsh` and waits for the user to try it. It is not merged, tagged or published. 3.5.2 is on `main` but is skipped as a release; its notes are part of 3.6.0. Cloud sessions cannot push tags: create `v3.6.0` with the GitHub release page after the merge. No CI runs on GitHub, so run the tests by hand.
 
 The three problems noticed during the review (middle-click, web pages ending in `.pdf`, Linux and macOS paths) are fixed on `claude/vibrant-lovelace-gy7lsh`, with one more found while testing Firefox: `sourceOrigin` in `reader.js` must not contain a port, because Firefox never matches such a pattern.
 
@@ -14,8 +14,8 @@ The three problems noticed during the review (middle-click, web pages ending in 
    - [x] Online PDF: the browser's own question, clicked with a real mouse in Chromium and Firefox.
    - [ ] Link health: a `#section` link passes in Chromium. Try it on your own bookmarks.
    - [x] "Close tabs after Save All Tabs" leaves the window open with a new tab, in both browsers.
-2. [ ] Publish 3.5.2: store screenshots (1280x800) and the 440x280 promo tile are still missing, then upload the zip.
-   Show a mockup before building any new feature. Command palette and restore points are built (branch only).
+2. [ ] Release 3.6.0: the user tries it, merge, GitHub release with the zip, then the stores (pictures are in `docs/store/`).
+   Show a mockup before building any new feature. Next: a mockup for tags and smart filters.
 3. [ ] Then pick from "Left to do" below.
 
 **Firefox rules found while testing:** call `permissions.request` before any `await` in a click handler, or Firefox refuses to ask. Firefox cannot read or open `file:` addresses at all (`canOpenLocalFiles`), so local PDFs always go through the file picker.
@@ -82,14 +82,14 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 
 ### ux-mockups-2 (Tabora 2.0 concepts)
 - [ ] 00 New home: clock, speed dial, continue, resurface
-- [x] 01 Command palette (`Ctrl+K`): `palette.js`, on `claude/vibrant-lovelace-gy7lsh`, unreleased
+- [x] 01 Command palette (`Ctrl+K`): `palette.js`, in 3.6.0
 - [ ] 02 Session timeline
 - [ ] 03 Link peek
 - [ ] 04 Tags, smart filters and board views
 - [ ] 05 Library insights
 - [ ] 06 Theme studio
 - [ ] 07 Quick capture with highlights and reminders
-- [ ] 08 Backup, restore points and export: restore points are built (`TABORA_RESTORE_*` in `shared.js`), unreleased. Locking a page must call `removeLockedPageFromRestorePoints`, or older points keep it in plain text. Scheduled or encrypted backup files are not built.
+- [ ] 08 Backup, restore points and export: restore points are built (`TABORA_RESTORE_*` in `shared.js`), in 3.6.0. Locking a page must call `removeLockedPageFromRestorePoints`, or older points keep it in plain text. Scheduled or encrypted backup files are not built.
 
 ### Done after 3.2.0 (commit `6082f2f`, released in 3.3.0)
 - `link.createdAt` set on every new link; older links get it from the timestamp inside their id (`timestampFromId`). Popup says "On Home · saved 3 days ago" (`formatRelativeTime`).
@@ -124,13 +124,13 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - The dialog uses the same measures as Workspace tools (920x660, 216px sidebar, 40px nav buttons, `feature-view-in` fade). Narrow layouts mirror the `.feature-*` rules in `styles.css`.
 - Open: "Export data" and "Export backup" are near duplicates (both kept). Narrow layout not checked by hand.
 
-### Data-loss and privacy fixes (3.5.2)
+### Data-loss and privacy fixes (3.6.0)
 - **Undo** stores a change list (`createUndoChanges` / `applyUndoChanges`), not a whole state. Fields edited after the action keep the newer value.
 - **Reader notes** save as changes against `link.annotations` (`annotationChanges`, `updateLinkAnnotations`). A hidden or closing tab hands them to `background.js` (`tabora:save-reader-work`). Open tabs do not refresh each other's notes live.
 - **Rooms** use `sharedBoardSnapshot`, the same filter as `.tabora` files.
 - **Vaults:** the unlock update checks that the vault still exists, so a second submit does nothing.
 
-### Smaller fixes (3.5.2)
+### Smaller fixes (3.6.0)
 - **Link health:** `checkedAddress` compares addresses without the `#section`. `updateLink` clears `link.health` when the address changes.
 - **Opening links:** `openSingleLink(link, event)` handles Ctrl/Cmd+click (new tab) and Shift+click (new window).
 - **Pasted links:** `parseTextLink` finds where the address starts, so titles and addresses may contain commas or bars.

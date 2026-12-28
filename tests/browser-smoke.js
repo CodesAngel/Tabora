@@ -236,6 +236,14 @@ async function waitForTargets() {
   await waitFor(firstRead.reader, pageHasInk, "the first page to draw");
   const readerInfo = await firstRead.reader.evaluate(`({ controls: !document.getElementById("readerControls").hidden, total: document.getElementById("pageTotal").textContent, pages: document.querySelectorAll(".reader-page").length, title: document.title })`);
   assert.deepEqual(readerInfo, { controls: true, total: "/ 5", pages: 5, title: "tabora-smoke-fixture · Tabora" });
+  // The invisible text must cover the drawn text: "Page 1" in 48pt Helvetica is 152pt wide on a 300pt page, 40pt from the left.
+  await waitFor(firstRead.reader, `Boolean(document.querySelector(".textLayer span"))`, "the text layer");
+  const textBox = await firstRead.reader.evaluate(`(() => {
+    const page = document.querySelector(".reader-page").getBoundingClientRect();
+    const text = document.querySelector(".textLayer span").getBoundingClientRect();
+    return { left: (text.left - page.left) / page.width, width: text.width / page.width, height: text.height / page.width };
+  })()`);
+  assert.ok(Math.abs(textBox.left - 40 / 300) < 0.01 && Math.abs(textBox.width - 152 / 300) < 0.02 && Math.abs(textBox.height - 48 / 300) < 0.02, `the text layer is off: ${JSON.stringify(textBox)}`);
   await firstRead.reader.evaluate(`(() => { const input = document.getElementById("pageInput"); input.value = "4"; input.dispatchEvent(new Event("change")); })()`);
   await new Promise((resolve) => setTimeout(resolve, 1500));
   const savedProgress = await client.evaluate(`(async () => { const link = (await getTaboraState()).boards[0].links[0]; return { ...link.pdf }; })()`);

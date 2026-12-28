@@ -18,6 +18,10 @@ Tabora replaces the new-tab page with a visual workspace for organizing browser 
 
 Create pages for different areas of your life, arrange links into customizable boards, selectively import complete browser bookmark folders or individual links, save the current browser window, find duplicate links, restore deleted items, and switch between original light and dark themes.
 
+Press Ctrl+K to run any action, open a bookmark or jump to a board by typing its name. Restore points, made daily and before big changes, let you go back to an earlier copy of your boards.
+
+Read saved PDFs in a built-in reader that remembers your page and keeps your highlights, notes and drawings in your browser.
+
 Use the toolbar popup to save the current tab or window. Open a new tab to manage pages, boards, links, wallpapers, recent activity, private local vaults, and workspace tools.
 
 Tabora stores its workspace locally in the current browser profile. It does not require an account, sell user data, or send the saved workspace to Tabora servers. The optional link checker and link-detail fetching contact a saved or user-entered website only after the user starts the relevant save or import action and allows optional site access in Chrome. Chrome remembers that choice for future actions.
@@ -41,10 +45,12 @@ English
 | Asset | Dimensions | Status | Filename |
 |-------|-----------|--------|----------|
 | Store Icon | 128x128 PNG | Ready | icons/tabora-128.png |
-| Screenshot 1 | 1280x800 or 640x400 | Needs update | |
-| Screenshot 2 | 1280x800 or 640x400 | Needs update | |
-| Screenshot 3 | 1280x800 or 640x400 | Not created | |
-| Small Promo Tile | 440x280 | Not created | |
+| Screenshot 1 | 1280x800 PNG | Ready | docs/store/1-dashboard.png |
+| Screenshot 2 | 1280x800 PNG | Ready | docs/store/2-command-palette.png |
+| Screenshot 3 | 1280x800 PNG | Ready | docs/store/3-light-theme.png |
+| Screenshot 4 | 1280x800 PNG | Ready | docs/store/4-pdf-reader.png |
+| Screenshot 5 | 1280x800 PNG | Ready | docs/store/5-restore-points.png |
+| Small Promo Tile | 440x280 PNG | Ready | docs/store/promo-440x280.png |
 
 ### Screenshot Notes
 
@@ -122,7 +128,7 @@ Tabora's Manifest V3 package is compatible with Chrome, Microsoft Edge, Brave, O
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
-| 3.5.2 | 2026-12-28 | Bug-fix release: undo, PDF notes and vaults no longer lose data, Rooms leave out local paths and PDF notes, middle-click and Ctrl+click open links correctly, Linux and macOS PDF paths, Firefox fixes for site access and PDFs. No new permissions | Draft |
+| 3.6.0 | 2026-12-28 | Command palette (Ctrl+K) and restore points. Bug fixes: undo, PDF notes and vaults no longer lose data, Rooms leave out local paths and PDF notes, PDF text selection and highlights line up with the words, middle-click and Ctrl+click open links correctly, Linux and macOS PDF paths, Firefox fixes for site access and PDFs. No new permissions | Draft |
 | 3.5.1 | 2026-12-09 | Settings window reorganised into five pages and styled like Workspace tools. No new permissions | Draft |
 | 3.5.0 | 2026-12-09 | PDF reader notes: Notes tab, sticky notes, faster opening on late pages, zoom around the pointer with Ctrl+scroll. No new permissions | Draft |
 | 3.4.0 | 2026-12-09 | PDF reader tools: page previews, table of contents, fit page, highlights, pen, Ctrl+scroll zoom, sharper pages, no page-1 flash when reopening. No new permissions | Draft |
@@ -138,7 +144,6 @@ Tabora's Manifest V3 package is compatible with Chrome, Microsoft Edge, Brave, O
 
 - Uploaded wallpapers remain local to the browser profile and are not included in JSON workspace exports.
 - The link checker cannot run unless the user grants optional access to saved HTTP and HTTPS addresses.
-- Store graphics must be completed before submission.
 
 ### Rejection History
 

@@ -6,17 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-28
+
+This release includes the fixes prepared as 3.5.2, which was never published.
+
 ### Added
 
 - **Command palette.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) on the new-tab page and type to run an action, open a bookmark, or jump to a page or board. Before you type, it lists your recently opened links and common actions. When nothing matches, <kbd>Enter</kbd> searches the web.
 - **Restore points.** *Settings → Data and backup* lists earlier copies of your pages and boards, with a Restore button. Tabora makes one each day and before an import, a backup restore or Smart organize, and you can make one yourself. The last 10 are kept in this browser profile. Restoring first saves how things are now, and leaves preferences and vaults alone. Locking a page in a vault also removes it from older restore points.
 
-## [3.5.2] - 2026-12-28
-
 ### Fixed
 
 - **Undo no longer erases newer work.** It takes back only what the last action changed. Links, notes and settings saved after it stay. An undo saved by an older version is no longer offered.
 - **Shared Rooms leave out local paths and PDF notes.** The encrypted package used to contain local file addresses, highlights, notes and reading progress. Packages shared before this fix still contain them until they are deleted.
+- **Selecting text, highlights and search marks in the PDF reader line up with the words.** They were too small and too high on most PDFs. Highlights made before this fix keep their old position; remove them and mark the text again.
 - **PDF notes survive closing the tab right away.** The background worker finishes the save.
 - **Ctrl+Z inside a PDF note undoes your typing** instead of deleting the note.
 - **The same PDF open in two tabs keeps the notes of both.** Each tab saves only its own changes; reload a tab to see notes from the other.
@@ -239,8 +242,8 @@ A reliability, privacy and polish release, based on a full code audit. It also b
 
 - First version of Tabora.
 
-[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.2...HEAD
-[3.5.2]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.1...v3.5.2
+[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.6.0...HEAD
+[3.6.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.1...v3.6.0
 [3.5.1]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.0...v3.5.1
 [3.5.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.3.0...v3.4.0
