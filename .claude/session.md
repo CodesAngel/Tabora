@@ -129,7 +129,7 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 
 ### Open questions and follow-ups
 - [x] Firefox 162, scripted with a real mouse (2026-12-28): links, search, popup, dialogs, reader, bookmark and pasted-link import with fetched titles, Rooms, vaults, dragging, palette, restore points.
-- [ ] **The PDF reader does not open any PDF in Firefox 128 and 140**, also in the released 3.7.0: it stays on the permission prompt, because pdf.js 6.5 needs newer browser features (128: `Iterator is not defined`). It works in 148, 152, 156 and 162; 141 to 147 are not tested. The rest of Tabora works in 128. The user has not decided: raise `strict_min_version`, or show a clear message and offer the browser's own viewer.
+- [x] The PDF reader did not open PDFs in Firefox 128 and 140 (3.7.0 has this bug). Fixed under `[Unreleased]`: `loadPdfEngine` in `reader.js` picks pdf.js's legacy build (`vendor/pdfjs/legacy/`, 1.9 MB) when a needed feature is missing. Tested in 128, 140, 148 and 162. Update both builds together.
 - [x] Firefox 127 and older refuse to install Tabora: they reject `data_collection_permissions` in the manifest. 3.7.0 sets `strict_min_version` 128.0, but Firefox 127 still shows its unclear "invalid" message for a file, because it stops at that key first.
 - [x] `search.search` fallback (2026-12-28): works in real Firefox 109 and 110, but only in a copy without that manifest key, so no real user reaches it.
 - [x] Palette with Mac keys (2026-12-28): passes in Chromium set to report a Mac. Not tried on a real Mac.

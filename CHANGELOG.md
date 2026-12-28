@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **The PDF reader opens PDFs in older browsers.** In Firefox 128 and 140, and other browsers without the newest web features, it stayed on the permission screen without a message. There it now uses the build of its PDF engine for older browsers, and shows a clear message if that does not work either.
+- **Dropping another PDF onto an open one shows it** instead of an empty reader.
 - **Selecting text on PDF pages with a rotation set in the file.** The selectable text did not turn with such pages, so selections and search marks were in the wrong place. Highlights made on those pages before this fix keep their old position.
 
 ## [3.7.0] - 2026-12-28

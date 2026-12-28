@@ -348,9 +348,42 @@ async function openFile(file) {
   await openDocument(new Uint8Array(await file.arrayBuffer()));
 }
 
+// pdf.js relies on features that older browsers, such as Firefox 140, do not have. Without them its worker can fail
+// without an answer, so check first. Its "legacy" build is larger and brings these features along.
+function hasModernFeatures() {
+  return [
+    Map.prototype.getOrInsertComputed, WeakMap.prototype.getOrInsertComputed, Math.sumPrecise, Promise.try, Promise.withResolvers,
+    Uint8Array.prototype.toHex, Uint8Array.prototype.toBase64, Uint8Array.fromBase64, URL.parse, AbortSignal.any, globalThis.Iterator
+  ].every((feature) => typeof feature === "function");
+}
+
+async function loadPdfEngine() {
+  const base = hasModernFeatures() ? PDFJS_BASE : `${PDFJS_BASE}legacy/`;
+  const engine = await import(`${base}pdf.min.mjs`);
+  engine.GlobalWorkerOptions.workerSrc = `${base}pdf.worker.min.mjs`;
+  return engine;
+}
+
+function showEngineProblem() {
+  // Firefox does not let an extension open a local file, so that button would do nothing there.
+  const canOpenViewer = !isLocalPdfUrl(link.url) || canOpenLocalFiles();
+  showPrompt({
+    title: "This browser is too old for Tabora's PDF reader",
+    text: canOpenViewer
+      ? "Update your browser to read PDFs here. Until then, open the PDF in the browser's own viewer. Your page and notes are still saved."
+      : `Update your browser to read PDFs here. Until then, open the file from your computer: ${localPath()}. Your page and notes are still saved.`,
+    actions: canOpenViewer ? [{ ...browserViewerAction, primary: true }] : []
+  });
+}
+
 async function openDocument(data) {
-  pdfjs ??= await import(`${PDFJS_BASE}pdf.min.mjs`);
-  pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}pdf.worker.min.mjs`;
+  try {
+    pdfjs ??= await loadPdfEngine();
+  } catch (error) {
+    console.error("Could not start pdf.js", error);
+    showEngineProblem();
+    return;
+  }
   const task = pdfjs.getDocument({
     data,
     wasmUrl: `${PDFJS_BASE}wasm/`,
@@ -375,7 +408,7 @@ async function openDocument(data) {
   resetSearch();
   const previous = pdfDoc;
   pdfDoc = doc;
-  previous?.destroy().catch(() => {});
+  previous?.loadingTask.destroy().catch(() => {});
   hidePrompt();
   pageCount = doc.numPages;
   const first = (await doc.getPage(1)).getViewport({ scale: 1 });

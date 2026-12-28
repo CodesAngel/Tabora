@@ -244,6 +244,9 @@ async function waitForTargets() {
     return { left: (text.left - page.left) / page.width, width: text.width / page.width, height: text.height / page.width };
   })()`);
   assert.ok(Math.abs(textBox.left - 40 / 300) < 0.01 && Math.abs(textBox.width - 152 / 300) < 0.02 && Math.abs(textBox.height - 48 / 300) < 0.02, `the text layer is off: ${JSON.stringify(textBox)}`);
+  // The engine for older browsers has to be there, and be the same version.
+  const engines = await firstRead.reader.evaluate(`(async () => ({ used: pdfjs.version, legacy: (await import("./vendor/pdfjs/legacy/pdf.min.mjs")).version, worker: (await fetch("./vendor/pdfjs/legacy/pdf.worker.min.mjs")).ok }))()`);
+  assert.deepEqual(engines, { used: engines.legacy, legacy: engines.used, worker: true });
   // Turning a page: the invisible text turns with it, the turn is saved, and Undo takes it back.
   const turnedText = `(() => {
     const page = document.querySelector(".reader-page").getBoundingClientRect();
@@ -481,6 +484,13 @@ async function waitForTargets() {
   await missing.reader.send("DOM.setFileInputFiles", { nodeId: fileInput.nodeId, files: [pdfPath] });
   await waitFor(missing.reader, pageHasInk, "the picked file to draw");
   assert.equal(await missing.reader.evaluate(`document.getElementById("pageTotal").textContent`), "/ 5");
+  // Another file replaces the open one, as when you drop it on the reader.
+  const secondPdfPath = path.join(os.tmpdir(), "tabora-smoke-second.pdf");
+  fs.writeFileSync(secondPdfPath, makePdf(3));
+  await missing.reader.send("DOM.setFileInputFiles", { nodeId: fileInput.nodeId, files: [secondPdfPath] });
+  await waitFor(missing.reader, `document.getElementById("pageTotal").textContent === "/ 3"`, "the second file to replace the first");
+  await waitFor(missing.reader, pageHasInk, "the second file to draw");
+  fs.rmSync(secondPdfPath, { force: true });
   await closeReader(missing);
 
   // An online PDF: the reader asks for that one site, downloads the file, and saves the page you reach.

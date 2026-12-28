@@ -203,6 +203,7 @@ tabora/
 ├── popup.html/js       The toolbar popup
 ├── reader.html/js/css  The PDF reader that remembers your page
 ├── vendor/pdfjs/       pdf.js 6.5.438 (Apache-2.0), unmodified; see vendor/pdfjs/README.txt
+│                       (legacy/ is its build for older browsers)
 ├── styles.css          Styles for the dashboard and popup
 ├── assets/             Wallpapers, thumbnails and the bundled font
 ├── icons/              Extension icons
