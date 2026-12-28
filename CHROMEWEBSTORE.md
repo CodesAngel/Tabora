@@ -122,6 +122,7 @@ Tabora's Manifest V3 package is compatible with Chrome, Microsoft Edge, Brave, O
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 3.5.2 | 2026-12-28 | Bug-fix release: undo, PDF notes and vaults no longer lose data, Rooms leave out local paths and PDF notes, middle-click and Ctrl+click open links correctly, Linux and macOS PDF paths, Firefox fixes for site access and PDFs. No new permissions | Draft |
 | 3.5.1 | 2026-12-09 | Settings window reorganised into five pages and styled like Workspace tools. No new permissions | Draft |
 | 3.5.0 | 2026-12-09 | PDF reader notes: Notes tab, sticky notes, faster opening on late pages, zoom around the pointer with Ctrl+scroll. No new permissions | Draft |
 | 3.4.0 | 2026-12-09 | PDF reader tools: page previews, table of contents, fit page, highlights, pen, Ctrl+scroll zoom, sharper pages, no page-1 flash when reopening. No new permissions | Draft |

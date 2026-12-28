@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.5.2] - 2026-12-28
+
 ### Fixed
 
 - **Undo no longer erases newer work.** It takes back only what the last action changed. Links, notes and settings saved after it stay. An undo saved by an older version is no longer offered.
@@ -232,7 +234,8 @@ A reliability, privacy and polish release, based on a full code audit. It also b
 
 - First version of Tabora.
 
-[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.1...HEAD
+[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.2...HEAD
+[3.5.2]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.1...v3.5.2
 [3.5.1]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.0...v3.5.1
 [3.5.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.3.0...v3.4.0

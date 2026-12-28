@@ -4,7 +4,7 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** all 17 bugs from the full code review are fixed and merged to `main` (PR 7, commits `1e92b0f` and `b02acab`). They are not released: the manifest still says 3.5.1 and the notes are under `[Unreleased]` in `CHANGELOG.md`. No CI runs on GitHub, so run the tests by hand.
+**State:** 3.5.2 is prepared on `claude/vibrant-lovelace-gy7lsh` (manifest, changelog, store version table) but not merged, tagged or published. It holds the 17 code-review fixes (already on `main`, PR 7) and the later middle-click, PDF and Firefox fixes. No CI runs on GitHub, so run the tests by hand.
 
 The three problems noticed during the review (middle-click, web pages ending in `.pdf`, Linux and macOS paths) are fixed on `claude/vibrant-lovelace-gy7lsh`, with one more found while testing Firefox: `sourceOrigin` in `reader.js` must not contain a port, because Firefox never matches such a pattern.
 
@@ -14,7 +14,7 @@ The three problems noticed during the review (middle-click, web pages ending in 
    - [x] Online PDF: the browser's own question, clicked with a real mouse in Chromium and Firefox.
    - [ ] Link health: a `#section` link passes in Chromium. Try it on your own bookmarks.
    - [x] "Close tabs after Save All Tabs" leaves the window open with a new tab, in both browsers.
-2. [ ] Release: raise the version in `manifest.json`, date the changelog section, add a row to the version table in `CHROMEWEBSTORE.md`.
+2. [ ] Release 3.5.2: merge the branch, then publish to the stores.
 3. [ ] Then pick from "Left to do" below.
 
 **Firefox rules found while testing:** call `permissions.request` before any `await` in a click handler, or Firefox refuses to ask. Firefox cannot read or open `file:` addresses at all (`canOpenLocalFiles`), so local PDFs always go through the file picker.
@@ -123,13 +123,13 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - The dialog uses the same measures as Workspace tools (920x660, 216px sidebar, 40px nav buttons, `feature-view-in` fade). Narrow layouts mirror the `.feature-*` rules in `styles.css`.
 - Open: "Export data" and "Export backup" are near duplicates (both kept). Narrow layout not checked by hand.
 
-### Data-loss and privacy fixes (merged, unreleased)
+### Data-loss and privacy fixes (3.5.2)
 - **Undo** stores a change list (`createUndoChanges` / `applyUndoChanges`), not a whole state. Fields edited after the action keep the newer value.
 - **Reader notes** save as changes against `link.annotations` (`annotationChanges`, `updateLinkAnnotations`). A hidden or closing tab hands them to `background.js` (`tabora:save-reader-work`). Open tabs do not refresh each other's notes live.
 - **Rooms** use `sharedBoardSnapshot`, the same filter as `.tabora` files.
 - **Vaults:** the unlock update checks that the vault still exists, so a second submit does nothing.
 
-### Smaller fixes (merged, unreleased)
+### Smaller fixes (3.5.2)
 - **Link health:** `checkedAddress` compares addresses without the `#section`. `updateLink` clears `link.health` when the address changes.
 - **Opening links:** `openSingleLink(link, event)` handles Ctrl/Cmd+click (new tab) and Shift+click (new window).
 - **Pasted links:** `parseTextLink` finds where the address starts, so titles and addresses may contain commas or bars.
