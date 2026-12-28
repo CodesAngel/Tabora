@@ -153,6 +153,9 @@ function nextBackupFile({ keep, slot }) {
   return { name: `tabora-backup-${String(next).padStart(2, "0")}.json`, conflictAction: "overwrite", slot: next };
 }
 
+// The newest file goes last. It can have the name of one you moved away, which is then no longer the oldest.
+const withBackupFile = (files, path) => [...files.filter((item) => item !== path), path];
+
 // Saves into the Downloads folder without asking, and returns where the file went.
 async function saveBackupFile(text, { name, conflictAction }) {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
@@ -168,6 +171,20 @@ async function saveBackupFile(text, { name, conflictAction }) {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+// You can leave a new tab before its backup is written down. The time it started was, so look up what became of it:
+// a finished file from that moment, with Tabora's name and in Tabora's folder, is that backup.
+async function settleInterruptedBackup(config) {
+  if (!config.lastTryAt || config.error || !extensionApi.downloads) return config;
+  const started = await extensionApi.downloads.search({ startedAfter: new Date(config.lastTryAt - 1000).toISOString() });
+  const item = started.find((entry) => entry.state === "complete" && entry.exists !== false
+    && (!entry.byExtensionId || entry.byExtensionId === extensionApi.runtime.id)
+    && Date.parse(entry.startTime) < config.lastTryAt + BACKUP_DOWNLOAD_MS
+    && BACKUP_NAME.test(entry.filename) && entry.filename.split(/[\\/]/).at(-2) === BACKUP_FOLDER);
+  if (!item) return config;
+  const slot = Number(/tabora-backup-(\d{2})\.json$/.exec(item.filename)?.[1]) || config.slot;
+  return updateBackupConfig((current) => ({ lastAt: config.lastTryAt, lastTryAt: 0, slot, files: withBackupFile(current.files, item.filename) }));
 }
 
 // Removes the oldest files. A file only goes when the browser's own download list still has it under the exact path noted here,
@@ -194,11 +211,12 @@ async function runBackup({ manual = false } = {}) {
   return withBackupLock("tabora-backup-run", manual ? {} : { ifAvailable: true }, async (lock) => {
     if (!lock) return false;
     let config = await getBackupConfig();
+    if (config.on) config = await settleInterruptedBackup(config).catch(() => config);
     if (!manual && !backupIsDue(config)) return false;
     const state = await getTaboraState();
     // An empty Tabora, such as a new browser profile, must not push out the good files.
     if (!manual && !state.vaults.length && !state.boards.some((board) => board.links.length)) return false;
-    config = await updateBackupConfig({ lastTryAt: Date.now() });
+    config = await updateBackupConfig({ lastTryAt: Date.now(), error: "" });
     backupRunning = true;
     void renderBackupSettings();
     try {
@@ -210,8 +228,7 @@ async function runBackup({ manual = false } = {}) {
         lastTryAt: 0,
         error: "",
         slot: target.slot,
-        // A new file can get the name of one you moved away. It is the newest now, not the oldest.
-        files: [...current.files.filter((item) => item !== path), path]
+        files: withBackupFile(current.files, path)
       }));
       const { files, keep } = await getBackupConfig();
       const kept = await tidyBackupFiles(files, keep);
