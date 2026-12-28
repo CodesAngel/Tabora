@@ -201,7 +201,7 @@ async function checkAllLinks() {
 
 async function smartOrganizeCurrentPage() {
   const page = activePage();
-  const sourceBoards = appState.boards.filter((board) => board.pageId === page.id);
+  const sourceBoards = appState.boards.filter((board) => board.pageId === page.id && !board.smart);
   const counts = new Map();
   for (const board of sourceBoards) for (const link of board.links) counts.set(categorizeLink(link), (counts.get(categorizeLink(link)) || 0) + 1);
   if (!counts.size) { showToast("No bookmarks to organize", "warning"); return; }
@@ -217,7 +217,7 @@ async function smartOrganizeCurrentPage() {
   if (!confirmed) return;
   await saveRestorePointBefore("organize");
   await updateTaboraState((state) => {
-    const boards = state.boards.filter((board) => board.pageId === page.id);
+    const boards = state.boards.filter((board) => board.pageId === page.id && !board.smart);
     const categorized = boards.flatMap((board) => board.links.map((link) => ({ link, category: categorizeLink(link) })));
     // Use categories from the fresh state so links saved while the dialog was open are never dropped.
     const categories = [...new Set(categorized.map((item) => item.category))];
@@ -419,6 +419,7 @@ async function joinRoomPackage() {
           url: normalizeUrl(link.url),
           favIconUrl: safeFavIconUrl(link.favIconUrl),
           note: String(link.note || "").slice(0, 2000),
+          tags: cleanTags(link.tags),
           order: linkIndex,
           createdAt: Date.now()
         })).filter((link) => link.url && !isLocalPdfUrl(link.url));
@@ -433,6 +434,7 @@ async function joinRoomPackage() {
           color: TABORA_BOARD_COLORS.includes(board.color) ? board.color : "green",
           icon: TABORA_BOARD_ICONS.includes(board.icon) ? board.icon : "folder",
           size: TABORA_BOARD_SIZES.includes(board.size) ? board.size : "medium",
+          smart: board.smart,
           createdAt: Date.now(),
           links
         });

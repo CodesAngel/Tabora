@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Tags.** The link dialog has a Tags box that suggests the tags you already use. Tags show on the bookmark; click one, or type `#design` in search, to see every link with that tag on all pages.
+- **Boards that fill themselves.** In *Add board*, choose *Fills itself* and start from a ready-made list (Unread PDFs, Not opened in 3 months, Added this week, With a tag) or set your own rules. Links stay on their own boards; the board only shows them, and it updates by itself. You can also start one from the small form behind the Add Board tile, or from the command palette.
+
+### Changed
+
+- Tabora now remembers when each bookmark was last opened. For links you opened before this version and that are no longer under Recently opened, *Last opened* counts from the day you saved them.
+- Shared boards, pages and Rooms include the tags of their links.
+
 ## [3.6.0] - 2026-12-28
 
 This release includes the fixes prepared as 3.5.2, which was never published.

@@ -114,6 +114,82 @@ function countLabel(count, word) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
+// Tags are lower-case labels without the "#", so "#Design" and "design" are one tag.
+const TABORA_MAX_TAGS = 20;
+const TABORA_MAX_TAG_LENGTH = 30;
+
+function cleanTag(value) {
+  return String(value ?? "").replace(/[#,]/g, " ").replace(/\s+/g, " ").trim().toLowerCase().slice(0, TABORA_MAX_TAG_LENGTH).trim();
+}
+
+function cleanTags(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((tag) => typeof tag === "string").map(cleanTag).filter(Boolean))].slice(0, TABORA_MAX_TAGS);
+}
+
+// Every tag in use, most used first: [{ tag, count }].
+function allTags(state) {
+  const counts = new Map();
+  for (const board of state.boards) for (const link of board.links) for (const tag of link.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1);
+  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+// A board with board.smart fills itself: it shows links of other boards that match every rule, and never holds links.
+// A rule is { field, value }. A tag rule holds any tag; the other fields only take these values (days for opened and added).
+const TABORA_SMART_VALUES = {
+  kind: ["pdf", "web"],
+  reading: ["unfinished", "finished"],
+  opened: ["30", "90", "180", "365"],
+  added: ["7", "30", "90"]
+};
+const TABORA_MAX_SMART_RULES = 10;
+
+function cleanSmart(value) {
+  const rules = (Array.isArray(value?.rules) ? value.rules : []).flatMap((rule) => {
+    if (rule?.field === "tag") {
+      const tag = cleanTag(rule.value);
+      return tag ? [{ field: "tag", value: tag }] : [];
+    }
+    const known = Object.hasOwn(TABORA_SMART_VALUES, rule?.field) && TABORA_SMART_VALUES[rule.field].includes(String(rule.value));
+    return known ? [{ field: rule.field, value: String(rule.value) }] : [];
+  }).slice(0, TABORA_MAX_SMART_RULES);
+  return rules.length ? { rules } : null;
+}
+
+function matchesSmartRule(link, { field, value }, now) {
+  if (field === "tag") return (link.tags || []).includes(value);
+  if (field === "kind") return isPdfUrl(link.url) === (value === "pdf");
+  if (field === "reading") {
+    if (!isPdfUrl(link.url)) return false;
+    const pages = cleanPdfPageCount(link.pdf?.pages);
+    // The reader stores no page number while you are on page 1.
+    const finished = pages > 0 && (cleanPdfPage(link.pdf?.page) || 1) >= pages;
+    return finished === (value === "finished");
+  }
+  const limit = now - Number(value) * 86_400_000;
+  if (field === "added") return (link.createdAt || 0) >= limit;
+  // Links saved before Tabora kept the last visit count from the day they were saved.
+  if (field === "opened") return (link.lastOpenedAt || link.createdAt || 0) < limit;
+  return false;
+}
+
+// [{ board, link }] for any board. For a self-filling board, "board" is the one that really holds the link.
+function boardLinkEntries(state, board, now = Date.now()) {
+  if (!board.smart) return ordered(board.links).map((link) => ({ board, link }));
+  const { rules } = board.smart;
+  const pageOrder = new Map(ordered(state.pages).map((page, index) => [page.id, index]));
+  const entries = state.boards
+    .filter((item) => !item.smart)
+    .sort((a, b) => (pageOrder.get(a.pageId) ?? 0) - (pageOrder.get(b.pageId) ?? 0) || (a.order || 0) - (b.order || 0))
+    .flatMap((item) => ordered(item.links).map((link) => ({ board: item, link })))
+    .filter(({ link }) => rules.every((rule) => matchesSmartRule(link, rule, now)));
+  const fields = new Set(rules.map((rule) => rule.field));
+  // The longest forgotten first, or the newest first.
+  if (fields.has("opened")) entries.sort((a, b) => (a.link.lastOpenedAt || a.link.createdAt || 0) - (b.link.lastOpenedAt || b.link.createdAt || 0));
+  else if (fields.has("added")) entries.sort((a, b) => (b.link.createdAt || 0) - (a.link.createdAt || 0));
+  return entries;
+}
+
 function createDefaultState() {
   return {
     schemaVersion: TABORA_SCHEMA_VERSION,
@@ -163,6 +239,10 @@ function normalizeState(value) {
     if (board.quickSave) board.quickSave = true;
     else delete board.quickSave;
     board.links = Array.isArray(board.links) ? board.links : [];
+    // Never lose links: a board that somehow holds some is an ordinary board.
+    const smart = board.links.length ? null : cleanSmart(board.smart);
+    if (smart) board.smart = smart;
+    else delete board.smart;
     for (const link of board.links) {
       link.health = link.health && typeof link.health === "object" ? link.health : null;
       const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(link.pdf?.page, link.pdf?.pages, link.pdf?.zoom) : null;
@@ -176,6 +256,10 @@ function normalizeState(value) {
         if (fromId) link.createdAt = fromId;
         else delete link.createdAt;
       }
+      const tags = cleanTags(link.tags);
+      if (tags.length) link.tags = tags;
+      else delete link.tags;
+      if (!isValidTimestamp(link.lastOpenedAt)) delete link.lastOpenedAt;
     }
   }
   const boardsByPage = new Map(state.pages.map((page) => [page.id, []]));
@@ -207,6 +291,13 @@ function normalizeState(value) {
     if (!item.id) item.id = `trash-${item.deletedAt || 0}-${item.value?.id || index}`;
   });
   state.recentlyOpened = Array.isArray(state.recentlyOpened) ? state.recentlyOpened.slice(0, 50) : [];
+  // Versions before tags only kept visits in this list.
+  const openedAt = new Map(state.recentlyOpened.map((item) => [item?.linkId, item?.openedAt]));
+  for (const board of state.boards) {
+    for (const link of board.links) {
+      if (!link.lastOpenedAt && isValidTimestamp(openedAt.get(link.id))) link.lastOpenedAt = openedAt.get(link.id);
+    }
+  }
   state.moods = Array.isArray(state.moods) ? state.moods : [];
   state.vaults = Array.isArray(state.vaults) ? state.vaults : [];
   state.settings = { ...fallback.settings, ...(state.settings || {}) };
@@ -749,11 +840,13 @@ function sharedLinkSnapshot(link, index) {
   const url = normalizeUrl(link?.url);
   // Paths on this computer never leave it.
   if (!url || isLocalPdfUrl(url)) return null;
+  const tags = cleanTags(link.tags);
   return {
     title: cleanLinkTitle(link.title, getDomain(url)),
     url,
     favIconUrl: safeFavIconUrl(link.favIconUrl),
     note: String(link.note || "").trim().slice(0, 2000),
+    ...(tags.length ? { tags } : {}),
     order: index
   };
 }
@@ -764,6 +857,7 @@ function sharedBoardSnapshot(board, index = 0) {
     .filter(Boolean)
     .sort((a, b) => a.order - b.order)
     .map((link, linkIndex) => ({ ...link, order: linkIndex }));
+  const smart = links.length ? null : cleanSmart(board?.smart);
   return {
     name: cleanName(board?.name, `Shared Board ${index + 1}`),
     color: TABORA_BOARD_COLORS.includes(board?.color) ? board.color : "green",
@@ -772,6 +866,7 @@ function sharedBoardSnapshot(board, index = 0) {
     pinned: Boolean(board?.pinned),
     column: Math.max(0, Math.min(TABORA_BOARD_COLUMNS - 1, Number(board?.column) || 0)),
     columnOrder: Math.max(0, Number(board?.columnOrder) || 0),
+    ...(smart ? { smart } : {}),
     links
   };
 }
@@ -866,6 +961,7 @@ async function importTaboraPackage(value, destinationPageId) {
         color: source.color,
         icon: source.icon,
         size: source.size,
+        ...(source.smart ? { smart: source.smart } : {}),
         createdAt: Date.now() + index,
         links: source.links.map((link, linkIndex) => ({ ...link, id: makeId("link"), order: linkIndex, createdAt: Date.now() }))
       };
@@ -1129,7 +1225,7 @@ async function importLinkGroups(pageId, groups) {
 async function ensureQuickSaveBoard(pageId) {
   return updateTaboraState((state) => {
     const page = state.pages.find((item) => item.id === pageId) || state.pages[0];
-    const pageBoards = state.boards.filter((item) => item.pageId === page.id);
+    const pageBoards = state.boards.filter((item) => item.pageId === page.id && !item.smart);
     // Older versions found this board by name, so adopt a legacy "Quick Saves" board once.
     const board = pageBoards.find((item) => item.quickSave)
       || pageBoards.find((item) => item.name === TABORA_QUICK_SAVE_BOARD_NAME)
@@ -1192,6 +1288,8 @@ function applyBoardCustomization(board, values = {}) {
   if (TABORA_BOARD_ICONS.includes(values.icon)) board.icon = values.icon;
   if (TABORA_BOARD_SIZES.includes(values.size)) board.size = values.size;
   if (values.pinned !== undefined) board.pinned = Boolean(values.pinned);
+  const smart = board.links.length ? null : cleanSmart(values.smart);
+  if (smart) board.smart = smart;
   return board;
 }
 
@@ -1242,7 +1340,7 @@ async function restoreTrashItem(trashId) {
     const [item] = state.trash.splice(index, 1);
     if (item.type === "link") {
       let board = state.boards.find((entry) => entry.id === item.boardId);
-      if (!board) {
+      if (!board || board.smart) {
         const pageId = state.pages.some((page) => page.id === item.pageId) ? item.pageId : "home";
         const pageBoards = state.boards.filter((entry) => entry.pageId === pageId);
         board = {
@@ -1296,7 +1394,7 @@ async function addLink(boardId, values) {
   if (!url) return { state: await getTaboraState(), result: null };
   return updateTaboraState((state) => {
     const board = state.boards.find((item) => item.id === boardId);
-    if (!board) return null;
+    if (!board || board.smart) return null;
     const duplicate = findDuplicateLink(state, url);
     if (duplicate) return { duplicate: true, ...duplicate };
     const link = {
@@ -1310,6 +1408,8 @@ async function addLink(boardId, values) {
     };
     const pdfInfo = isPdfUrl(url) ? cleanPdfInfo(values.pdfPage, 0) : null;
     if (pdfInfo) link.pdf = pdfInfo;
+    const tags = cleanTags(values.tags);
+    if (tags.length) link.tags = tags;
     board.links.push(link);
     board.lastUsedAt = Date.now();
     return link;
@@ -1332,6 +1432,7 @@ async function updateLink(boardId, linkId, values) {
     link.title = cleanLinkTitle(values.title, link.title);
     link.note = String(values.note || "").trim().slice(0, 2000);
     if (Object.hasOwn(values, "favIconUrl")) link.favIconUrl = safeFavIconUrl(values.favIconUrl);
+    if (Object.hasOwn(values, "tags")) link.tags = cleanTags(values.tags);
     const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(Object.hasOwn(values, "pdfPage") ? values.pdfPage : link.pdf?.page, link.pdf?.pages, link.pdf?.zoom) : null;
     if (pdfInfo) link.pdf = pdfInfo;
     else delete link.pdf;
@@ -1399,7 +1500,16 @@ async function recordLinkOpened(boardId, linkId) {
       openedAt: Date.now()
     });
     state.recentlyOpened = state.recentlyOpened.slice(0, 50);
+    link.lastOpenedAt = Date.now();
     board.lastUsedAt = Date.now();
+  });
+}
+
+// "Open all" counts as a visit, but does not fill the Recently opened list.
+async function recordLinksOpened(linkIds) {
+  const ids = new Set(linkIds);
+  return updateTaboraState((state) => {
+    for (const board of state.boards) for (const link of board.links) if (ids.has(link.id)) link.lastOpenedAt = Date.now();
   });
 }
 
@@ -1451,7 +1561,7 @@ async function moveLink(linkId, fromBoardId, toBoardId, beforeLinkId = null) {
     const source = state.boards.find((board) => board.id === fromBoardId);
     const target = state.boards.find((board) => board.id === toBoardId);
     const link = source?.links.find((item) => item.id === linkId);
-    if (!source || !target || !link) return;
+    if (!source || !target || target.smart || !link) return;
     source.links = source.links.filter((item) => item.id !== linkId);
     const targetLinks = ordered(target.links.filter((item) => item.id !== linkId));
     const targetIndex = beforeLinkId ? targetLinks.findIndex((item) => item.id === beforeLinkId) : targetLinks.length;
@@ -1590,7 +1700,7 @@ function boardMatches(board, query) {
   if (!normalized) return true;
   let searchText = boardSearchTextCache.get(board);
   if (!searchText) {
-    searchText = [board.name, ...board.links.flatMap((link) => [link.title, link.url, link.note])]
+    searchText = [board.name, ...board.links.flatMap((link) => [link.title, link.url, link.note, ...(link.tags || []).map((tag) => `#${tag}`)])]
       .map((value) => String(value || "").toLowerCase())
       .join("\n");
     boardSearchTextCache.set(board, searchText);

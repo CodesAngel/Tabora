@@ -45,6 +45,7 @@
 ### Find
 
 - **Search in the header** across every page: titles, addresses, notes, and board and page names. Results from the current page come first, and results from other pages show which page they are on. Press <kbd>/</kbd> to start, <kbd>Enter</kbd> to open the first result, or <kbd>Shift</kbd>+<kbd>Enter</kbd> to search the web with your default search engine.
+- **Tags and boards that fill themselves.** Add tags to any bookmark, then click a tag or search for `#design` to list its links from every page. A board can also fill itself by rules, such as unread PDFs, links not opened in 3 months, or everything with one tag.
 - **Command palette** with <kbd>Ctrl</kbd>+<kbd>K</kbd>: type a few letters to run any action, open a bookmark, or jump to a page or board.
 - **Recently opened** links sit in a row above your boards (you can hide it in *Settings → Layout*).
 - **Tips** point out one feature at a time, such as search, the popup or page shortcuts, and stop once you have used it or dismissed it (you can turn them off in *Settings → Layout*).
@@ -194,6 +195,7 @@ tabora/
 ├── shared.js           State layer: storage, locking, migrations, import/export, wallpapers
 ├── background.js       Service worker: Quick Save shortcut, recording opened links
 ├── dashboard.html/js   The new-tab dashboard
+├── tags.js             Tags, and boards that fill themselves
 ├── features.js         Workspace tools: overview, recent activity, link health, Smart Organize,
 │                       moods, vaults, rooms
 ├── palette.js          The command palette (Ctrl+K)
@@ -238,8 +240,9 @@ node tests/browser-smoke.js
 {
   schemaVersion: 4,
   pages: [],           // { id, name, order, protected }
-  boards: [],          // { id, pageId, name, column, columnOrder, color, icon, size, pinned, lastUsedAt, links: [] }
-                       // link: { id, title, url, favIconUrl, note, order, createdAt, pdf?: { page?, pages?, zoom? }, annotations?: { highlights?, strokes?, pins? } }
+  boards: [],          // { id, pageId, name, column, columnOrder, color, icon, size, pinned, lastUsedAt, links: [], smart? }
+                       // smart: { rules: [{ field, value }] } on a board that fills itself; its links stay empty
+                       // link: { id, title, url, favIconUrl, note, order, createdAt, lastOpenedAt?, tags?, pdf?: { page?, pages?, zoom? }, annotations?: { highlights?, strokes?, pins? } }
   trash: [],           // { id, type: "board" | "link", value, deletedAt, ... }
   recentlyOpened: [],  // the latest 50 opened links
   moods: [],           // saved page, theme and wallpaper combinations
@@ -253,7 +256,7 @@ node tests/browser-smoke.js
 Ideas being explored for upcoming releases:
 
 - A **session timeline** with automatic snapshots of closed windows
-- **Tags, saved filters** and List, Tiles or Queue views for each board
+- **List, Tiles or Queue views** for each board
 - A **theme studio** with accent colors picked automatically from the wallpaper
 - Scheduled, encrypted **backup files**
 

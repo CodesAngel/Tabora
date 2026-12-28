@@ -46,7 +46,7 @@ function boardLabel(board) {
 
 // The last board saved to from the popup; without one, saves go to Quick Saves like the shortcut.
 function defaultSaveBoard() {
-  return popupState.boards.find((board) => board.id === popupState.settings.lastSaveBoardId) || null;
+  return popupState.boards.find((board) => board.id === popupState.settings.lastSaveBoardId && !board.smart) || null;
 }
 
 function renderCurrentTab() {
@@ -138,12 +138,14 @@ function renderRecentBoards() {
   for (const board of boards) {
     const row = document.createElement("article");
     row.className = "popup-board-row";
-    const openButton = board.links.length ? '<button class="popup-open-button" data-open-board><svg class="popup-button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4 11 13"></path><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"></path></svg>Open all</button>' : "";
+    const linkCount = boardLinkEntries(popupState, board).length;
+    // The popup cannot ask first, so a long self-filling board opens from the dashboard only.
+    const openButton = linkCount && !(board.smart && linkCount > 20) ? '<button class="popup-open-button" data-open-board><svg class="popup-button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4 11 13"></path><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"></path></svg>Open all</button>' : "";
     row.innerHTML = `<span></span><div class="popup-board-copy"><strong></strong><span></span></div>${openButton}`;
     setText(row, "strong", board.name);
     if (openButton) row.querySelector("[data-open-board]").dataset.openBoard = board.id;
     const page = popupState.pages.find((item) => item.id === board.pageId);
-    setText(row, ".popup-board-copy span", `${page?.name || "Home"} · ${board.links.length} ${board.links.length === 1 ? "link" : "links"}`);
+    setText(row, ".popup-board-copy span", `${page?.name || "Home"} · ${countLabel(linkCount, "link")}`);
     recentBoards.append(row);
   }
 }
@@ -187,7 +189,7 @@ function closeBoardMenu({ restoreFocus = false } = {}) {
 function openBoardMenu() {
   boardMenu.replaceChildren();
   for (const page of ordered(popupState.pages)) {
-    for (const board of ordered(popupState.boards.filter((item) => item.pageId === page.id))) {
+    for (const board of ordered(popupState.boards.filter((item) => item.pageId === page.id && !item.smart))) {
       const item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role", "menuitem");
@@ -287,7 +289,11 @@ recentBoards.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-open-board]");
   if (!button) return;
   const board = popupState.boards.find((item) => item.id === button.dataset.openBoard);
-  if (board) await openLinks(ordered(board.links), popupState.settings.incognitoMode);
+  if (!board) return;
+  const links = boardLinkEntries(popupState, board).map((entry) => entry.link);
+  // Save first: the popup closes as soon as a tab takes the focus.
+  if (!popupState.settings.incognitoMode) await recordLinksOpened(links.map((link) => link.id));
+  await openLinks(links, popupState.settings.incognitoMode);
 });
 
 popupSearch.addEventListener("input", renderRecentBoards);

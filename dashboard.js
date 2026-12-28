@@ -242,10 +242,11 @@ function renderBoards() {
       .filter((board) => board.column === columnIndex)
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (a.columnOrder || 0) - (b.columnOrder || 0))
       .map((board) => {
-        const signature = JSON.stringify([board, appState.settings.showBookmarkDescriptions, organizeMode]);
+        const shown = board.smart ? smartCardContent(board) : null;
+        const signature = JSON.stringify([board, shown, appState.settings.showBookmarkDescriptions, organizeMode]);
         const cached = boardCardCache.get(board.id);
         if (cached?.signature === signature) return cached.card;
-        const card = createBoardCard(board, "");
+        const card = createBoardCard(board, shown);
         boardCardCache.set(board.id, { card, signature });
         return card;
       });
@@ -269,7 +270,8 @@ function createAddBoardTile() {
     return addTile;
 }
 
-function createBoardCard(board, query) {
+// smart: what a self-filling board shows, from smartCardContent().
+function createBoardCard(board, smart = null) {
   const card = document.createElement("article");
   card.className = "board-card";
   card.classList.add(`board-size-${board.size || "medium"}`, `board-color-${board.color || "green"}`);
@@ -290,35 +292,42 @@ function createBoardCard(board, query) {
   setText(header, "h2", board.name);
   header.querySelector("[data-add-link]").dataset.addLink = board.id;
   header.querySelector("[data-board-menu]").dataset.boardMenu = board.id;
+  if (smart) {
+    card.classList.add("is-smart");
+    header.querySelector("[data-add-link]").remove();
+    header.querySelector("h2").title = board.name;
+    header.querySelector("h2").after(smartBoardMark(board));
+  }
   card.append(header);
 
   const list = document.createElement("div");
   list.className = "board-links";
   list.dataset.dropBoard = board.id;
-  const normalizedQuery = query.toLowerCase();
-  const links = ordered(board.links).filter((link) => !normalizedQuery || [link.title, link.url, link.note].some((value) => String(value || "").toLowerCase().includes(normalizedQuery)));
+  const links = ordered(board.links);
 
-  if (!links.length) {
+  if (!links.length && !smart) {
     card.classList.add("empty-board");
     const empty = document.createElement("button");
     empty.className = "empty-board-link";
     empty.dataset.addLink = board.id;
-    empty.textContent = query ? "Board title matches" : "Add your first link";
+    empty.textContent = "Add your first link";
     list.append(empty);
   }
 
+  if (smart) fillSmartList(list, board, smart);
   for (const link of links) list.append(createLinkRow(board, link));
   card.append(list);
 
   const footer = document.createElement("footer");
   footer.className = "board-footer";
-  footer.innerHTML = `<span>${board.links.length} ${board.links.length === 1 ? "link" : "links"}</span><button data-open-board>Open all</button>`;
+  footer.innerHTML = `<span>${countLabel(smart ? smart.total : board.links.length, "link")}</span><button data-open-board>Open all</button>`;
   footer.querySelector("[data-open-board]").dataset.openBoard = board.id;
   card.append(footer);
   return card;
 }
 
-function createLinkRow(board, link) {
+// subtitle replaces the address line; a self-filling board uses it to say why a link is there.
+function createLinkRow(board, link, subtitle = "") {
   const row = document.createElement("div");
   row.className = "bookmark-row";
   row.dataset.linkId = link.id;
@@ -337,7 +346,8 @@ function createLinkRow(board, link) {
   title.textContent = link.title;
   const domain = document.createElement("small");
   domain.className = "private-detail";
-  domain.textContent = linkSubtitle(link);
+  domain.textContent = subtitle || linkSubtitle(link);
+  if (link.tags?.length) addTagChips(domain, link.tags, { limit: 1, clickable: true });
   copy.append(title, domain);
   const progress = pdfProgressPercent(link);
   if (progress) {
@@ -399,7 +409,7 @@ function renderOrganizeToolbar() {
 }
 
 function onboardingStepIndex() {
-  const boards = activeBoards();
+  const boards = activeBoards().filter((board) => !board.smart);
   return boards.length === 0 ? 0 : boards.some((board) => board.links.length > 0) ? 2 : 1;
 }
 
@@ -550,7 +560,7 @@ function revealRequestedLink() {
   if (!params.has("page") && !linkId) return;
   history.replaceState(null, "", location.pathname);
   if (!linkId) return;
-  const row = nodes.boardGrid.querySelector(`.bookmark-row[data-link-id="${CSS.escape(linkId)}"]`);
+  const row = nodes.boardGrid.querySelector(`.board-card:not(.is-smart) .bookmark-row[data-link-id="${CSS.escape(linkId)}"]`);
   if (!row) return;
   row.scrollIntoView({ block: "center", behavior: "smooth" });
   row.classList.add("is-revealed");
@@ -638,7 +648,7 @@ function openPageDialog(page = null) {
   if (page) nodes.pageName.select();
 }
 
-function openBoardDialog(board = null) {
+function openBoardDialog(board = null, { smart = false } = {}) {
   nodes.editingBoardId.value = board?.id || "";
   nodes.boardName.value = board?.name || "";
   nodes.boardIcon.value = board?.icon || "folder";
@@ -646,6 +656,7 @@ function openBoardDialog(board = null) {
   nodes.boardSize.value = board?.size || "medium";
   nodes.boardPinned.checked = Boolean(board?.pinned);
   document.querySelector("#boardDialogTitle").textContent = board ? "Customize board" : "Add board";
+  setupSmartFields(board, Boolean(board?.smart) || smart);
   nodes.boardDialog.showModal();
   nodes.boardName.focus();
 }
@@ -657,6 +668,7 @@ function openLinkDialog(boardId, link = null) {
   nodes.linkUrl.value = link?.url || "";
   nodes.linkNote.value = link?.note || "";
   nodes.linkPdfPage.value = link?.pdf?.page || "";
+  tagField.set(link?.tags || []);
   syncLinkPdfField();
   dialogLinkMetadata = link?.favIconUrl ? { favIconUrl: link.favIconUrl, url: link.url } : null;
   setLinkFetchStatus("");
@@ -970,7 +982,7 @@ nodes.contextMenu.addEventListener("keydown", (event) => {
 });
 
 function boardMenuItems(board) {
-  const items = [
+  let items = [
     { icon: BOARD_MENU_ICONS.open, label: "Open all links", action: () => openBoard(board) },
     { icon: BOARD_MENU_ICONS.add, label: "Add link", action: () => openInlineLinkEditor(board.id) },
     { icon: PAGE_MENU_ICONS.rename, label: "Customize board", action: () => openBoardDialog(board) },
@@ -978,6 +990,7 @@ function boardMenuItems(board) {
     { icon: PAGE_MENU_ICONS.share, label: "Copy board links", action: () => copyBoardLinks(board) },
     { icon: PAGE_MENU_ICONS.share, label: "Export board", action: () => exportBoardPackage(board) }
   ];
+  if (board.smart) items = items.filter((item) => item.label !== "Add link");
   const otherPages = ordered(appState.pages).filter((page) => page.id !== board.pageId);
   for (const page of otherPages) {
     items.push({ icon: BOARD_MENU_ICONS.move, label: `Move to ${page.name}`, action: async () => { await moveBoard(board.id, page.id); await refresh("Board moved"); } });
@@ -985,7 +998,9 @@ function boardMenuItems(board) {
   items.push({ separator: true }, { icon: PAGE_MENU_ICONS.delete, label: "Delete board", danger: true, action: async () => {
     const confirmed = await requestDeleteConfirmation({
       title: `Move "${board.name}" to Trash?`,
-      prompt: board.links.length
+      prompt: board.smart
+        ? "The links it shows stay on their own boards. You can restore this board for 30 days."
+        : board.links.length
         ? `The board and its ${countLabel(board.links.length, "bookmark")} go to Trash. You can restore them for 30 days.`
         : "This empty board goes to Trash. You can restore it for 30 days."
     });
@@ -1002,8 +1017,17 @@ const PRIVATE_OPENING_HELP ="Private opening is unavailable. Allow Tabora in pri
 
 async function openBoard(board) {
   const incognito = appState.settings.incognitoMode;
+  const links = boardLinkEntries(appState, board).map((entry) => entry.link);
+  // A self-filling board can list hundreds of links.
+  if (board.smart && links.length > SMART_LIST_LIMIT && !await requestDeleteConfirmation({
+    title: `Open ${countLabel(links.length, "link")}?`,
+    prompt: `Every link on "${board.name}" opens in its own tab.`,
+    tone: "neutral",
+    submitLabel: "Open all"
+  })) return;
   try {
-    await openLinks(ordered(board.links), incognito);
+    if (!incognito) await recordLinksOpened(links.map((link) => link.id));
+    await openLinks(links, incognito);
   } catch (error) {
     console.error("Could not open board links", error);
     showToast(incognito ? PRIVATE_OPENING_HELP : "Could not open these links", "warning");
@@ -1097,7 +1121,7 @@ async function copyShareText(text, successMessage) {
 }
 
 function boardShareText(board) {
-  const links = ordered(board.links).map((link) => `${link.title} | ${link.url}`).join("\n");
+  const links = boardLinkEntries(appState, board).map(({ link }) => `${link.title} | ${link.url}`).join("\n");
   return `${board.name}\n${links}`.trim();
 }
 
@@ -1107,7 +1131,7 @@ async function copyBoardLinks(board) {
 
 async function copyPageLinks(page) {
   const boards = appState.boards
-    .filter((board) => board.pageId === page.id)
+    .filter((board) => board.pageId === page.id && !board.smart)
     .sort((a, b) => a.column - b.column || a.columnOrder - b.columnOrder);
   const text = boards.map(boardShareText).join("\n\n");
   await copyShareText(text || page.name, "Page links copied");
@@ -1224,7 +1248,7 @@ function openInlineBoardEditor(tile) {
   form.style.top = tile.style.top;
   form.style.width = tile.style.width;
   if (!tile.style.left) form.classList.add("is-static");
-  form.innerHTML = '<input class="inline-board-input" name="boardName" placeholder="Enter board name..." maxlength="60" autocomplete="off" required><button class="accent-button" type="submit">Add</button><button class="danger-icon-button" type="button" data-cancel-inline-board aria-label="Cancel">&times;</button>';
+  form.innerHTML = '<input class="inline-board-input" name="boardName" placeholder="Enter board name..." maxlength="60" autocomplete="off" required><button class="accent-button" type="submit">Add</button><button class="danger-icon-button" type="button" data-cancel-inline-board aria-label="Cancel">&times;</button><button class="inline-board-smart" type="button" data-inline-smart>Or make a board that fills itself…</button>';
   nodes.boardGrid.append(form);
   hideBoardInsertionPreview();
   const input = form.querySelector("input");
@@ -1239,10 +1263,22 @@ function openInlineBoardEditor(tile) {
     await refresh("Board created");
   });
   form.querySelector("[data-cancel-inline-board]").addEventListener("click", () => form.remove());
+  form.querySelector("[data-inline-smart]").addEventListener("click", () => { form.remove(); openBoardDialog(null, { smart: true }); });
   form.addEventListener("keydown", (event) => { if (event.key === "Escape") form.remove(); });
 }
 
 nodes.boardGrid.addEventListener("click", async (event) => {
+  const tagChip = event.target.closest("[data-tag]");
+  if (tagChip && !organizeMode) {
+    event.preventDefault();
+    // The page closes the search panel on any outside click, which would close the one opened here.
+    event.stopPropagation();
+    hideContextMenu();
+    searchForTag(tagChip.dataset.tag);
+    return;
+  }
+  const smartMore = event.target.closest("[data-smart-more]");
+  if (smartMore) { toggleSmartList(smartMore.dataset.smartMore); return; }
   const addBoardButton = event.target.closest("[data-add-board]");
   const addLinkButton = event.target.closest("[data-add-link]");
   const menuButton = event.target.closest("[data-board-menu]");
@@ -1257,7 +1293,8 @@ nodes.boardGrid.addEventListener("click", async (event) => {
     const key = `${linkAnchor.dataset.boardId}:${linkAnchor.dataset.openLink}`;
     if (selectedOrganizeLinks.has(key)) selectedOrganizeLinks.delete(key);
     else selectedOrganizeLinks.add(key);
-    linkAnchor.closest(".bookmark-row")?.classList.toggle("selected", selectedOrganizeLinks.has(key));
+    // The same bookmark can also be listed on a self-filling board.
+    for (const row of nodes.boardGrid.querySelectorAll(`.bookmark-row[data-link-id="${CSS.escape(linkAnchor.dataset.openLink)}"]`)) row.classList.toggle("selected", selectedOrganizeLinks.has(key));
     renderOrganizeToolbar();
     return;
   }
@@ -1306,19 +1343,23 @@ nodes.boardForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!nodes.boardName.value.trim()) return;
   const editing = Boolean(nodes.editingBoardId.value);
+  const smart = readSmartFields();
+  if (smart === false) return;
   if (editing) await customizeBoard(nodes.editingBoardId.value, {
     name: nodes.boardName.value,
     icon: nodes.boardIcon.value,
     color: nodes.boardColor.value,
     size: nodes.boardSize.value,
-    pinned: nodes.boardPinned.checked
+    pinned: nodes.boardPinned.checked,
+    smart
   });
   else {
     await addBoard(activePage().id, nodes.boardName.value, [], boardInsertionPlacement, {
       icon: nodes.boardIcon.value,
       color: nodes.boardColor.value,
       size: nodes.boardSize.value,
-      pinned: nodes.boardPinned.checked
+      pinned: nodes.boardPinned.checked,
+      smart
     });
     boardInsertionPlacement = { ...boardInsertionPlacement, order: boardInsertionPlacement.order + 1 };
   }
@@ -1328,7 +1369,7 @@ nodes.boardForm.addEventListener("submit", async (event) => {
 
 nodes.linkForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  let values = { title: nodes.linkTitle.value, url: nodes.linkUrl.value, note: nodes.linkNote.value, pdfPage: nodes.linkPdfPage.value };
+  let values = { title: nodes.linkTitle.value, url: nodes.linkUrl.value, note: nodes.linkNote.value, pdfPage: nodes.linkPdfPage.value, tags: tagField.read() };
   const normalizedUrl = normalizeUrl(values.url);
   if (!normalizedUrl) { showToast(invalidLinkMessage(values.url)); return; }
   values.url = normalizedUrl;
@@ -1416,13 +1457,16 @@ function matchingSearchLinks(query) {
   if (!normalizedQuery) return [];
   const current = activePage();
   const pages = [current, ...ordered(appState.pages).filter((page) => page.id !== current.id)];
+  // "#design" lists links with that tag; when no tag matches, it is ordinary text, such as part of an address.
+  const tagMatches = matchingTagLinks(normalizedQuery, pages);
+  if (tagMatches.length) return tagMatches;
   const matches = [];
   for (const page of pages) {
     const pageMatchesQuery = String(page.name || "").toLowerCase().includes(normalizedQuery);
     for (const board of boardsOnPage(page.id)) {
       const boardMatchesQuery = pageMatchesQuery || board.name.toLowerCase().includes(normalizedQuery);
       for (const link of ordered(board.links)) {
-        const linkMatchesQuery = [link.title, link.url, link.note]
+        const linkMatchesQuery = [link.title, link.url, link.note, ...(link.tags || [])]
           .some((value) => String(value || "").toLowerCase().includes(normalizedQuery));
         if (boardMatchesQuery || linkMatchesQuery) matches.push({ page, board, link, otherPage: page.id !== current.id });
       }
@@ -1435,6 +1479,7 @@ function searchSummary(matches) {
   const shown = Math.min(matches.length, MAX_SEARCH_RESULTS);
   const count = matches.length > MAX_SEARCH_RESULTS
     ? `Showing ${shown} of ${matches.length} matching links`
+    : matches[0]?.tagQuery ? `${countLabel(matches.length, "link")} tagged #${matches[0].tagQuery}`
     : `${matches.length} matching ${matches.length === 1 ? "link" : "links"}`;
   const elsewhere = matches.filter((match) => match.otherPage).length;
   if (!elsewhere) return count;
@@ -1460,7 +1505,7 @@ function renderSearchResults() {
     const title = document.createElement("strong");
     title.textContent = "No matching links on any page";
     const hint = document.createElement("span");
-    hint.textContent = "Try a different title, board, domain, or URL.";
+    hint.textContent = "Try a different title, board, #tag, domain, or URL.";
     empty.append(title, hint);
     nodes.searchResultsList.append(empty, createWebSearchItem(query));
     return;
@@ -1482,6 +1527,7 @@ function renderSearchResults() {
     title.textContent = link.title || getDomain(link.url) || link.url;
     const detail = document.createElement("small");
     detail.textContent = linkSubtitle(link) || link.url;
+    if (link.tags?.length) addTagChips(detail, link.tags, { limit: 4 });
     copy.append(title, detail);
 
     const boardName = document.createElement("span");
@@ -1995,6 +2041,7 @@ nodes.boardGrid.addEventListener("drop", async (event) => {
   else if (droppedItem.type === "board" && targetColumn) await moveBoardToColumn(droppedItem.id, Number(targetColumn.dataset.boardColumn));
   if (droppedItem.type === "link") {
     if (!targetBoard) return;
+    if (targetBoard.classList.contains("is-smart")) { showToast("This board fills itself. Drop the link on another board.", "warning"); return; }
     const targetLink = event.target.closest(".bookmark-row");
     await moveLink(droppedItem.id, droppedItem.boardId, targetBoard.dataset.boardId, targetLink?.dataset.linkId || null);
   }
@@ -2522,7 +2569,7 @@ function renderTrash() {
       row.querySelector(".trash-date").textContent = `Deleted ${formatRelativeTime(deletedAt) || new Date(deletedAt).toLocaleDateString()} · ${remaining === 1 ? "1 day" : `${remaining} days`} left`;
       row.querySelector(".trash-location").textContent = item.type === "link"
         ? `${item.boardName || "Unknown board"} · ${item.pageName || "Home"}`
-        : `${countLabel(item.value.links?.length || 0, "bookmark")} · ${item.pageName || "Home"}`;
+        : `${item.value.smart ? "Fills itself" : countLabel(item.value.links?.length || 0, "bookmark")} · ${item.pageName || "Home"}`;
       group.append(row);
     }
     nodes.trashList.append(group);
@@ -2709,7 +2756,9 @@ function downloadTaboraPackage(taboraPackage, filename) {
 }
 
 function exportBoardPackage(board) {
-  downloadTaboraPackage(createTaboraBoardPackage(board), packageFilename(board.name, "board"));
+  // On its own, a self-filling board would arrive empty, so its file holds the links it shows now.
+  const source = board.smart ? { ...board, smart: null, links: boardLinkEntries(appState, board).map((entry) => entry.link) } : board;
+  downloadTaboraPackage(createTaboraBoardPackage(source), packageFilename(board.name, "board"));
   showToast("Board exported as a Tabora file");
 }
 
@@ -2738,7 +2787,7 @@ document.querySelector("#resetPreferences").addEventListener("click", async () =
   showToast("Preferences reset");
 });
 
-document.querySelector(".segmented-control").addEventListener("click", async (event) => {
+document.querySelector("#appearancePanel .segmented-control").addEventListener("click", async (event) => {
   const button = event.target.closest("[data-theme]");
   if (!button) return;
   const nextTheme = button.dataset.theme;

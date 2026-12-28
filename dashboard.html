@@ -84,14 +84,25 @@
     <dialog id="boardDialog" class="app-dialog small-dialog" aria-labelledby="boardDialogTitle">
       <form id="boardForm">
         <header class="dialog-header"><div><span class="eyebrow">New collection</span><h2 id="boardDialogTitle">Add board</h2></div><button class="dialog-close" type="button" data-close-dialog="boardDialog" aria-label="Close">&times;</button></header>
+        <div id="boardKind" class="segmented-control" role="group" aria-label="How the board gets its links"><button type="button" data-board-kind="manual">I add the links</button><button type="button" data-board-kind="smart">Fills itself</button></div>
         <label for="boardName">Board name</label>
         <input id="boardName" class="dark-input" placeholder="AI Tools" maxlength="60" autocomplete="off">
+        <div id="smartFields" class="smart-fields" hidden>
+          <span id="smartPresetsLabel" class="smart-label">Start from</span>
+          <div id="smartPresets" class="smart-presets" role="group" aria-labelledby="smartPresetsLabel"></div>
+          <span id="smartRulesLabel" class="smart-label">Show links that match all of these</span>
+          <div id="smartRules" class="smart-rules" role="group" aria-labelledby="smartRulesLabel"></div>
+          <button id="smartAddRule" class="smart-add-rule" type="button">+ Add a rule</button>
+        </div>
+        <details id="boardLook" class="board-look"><summary>Icon, color and size</summary>
         <div class="board-customize-grid">
           <label>Icon<select id="boardIcon" class="dark-input"><option value="folder">Folder</option><option value="briefcase">Work</option><option value="book">Book</option><option value="star">Star</option><option value="code">Code</option><option value="spark">Spark</option></select></label>
           <label>Color<select id="boardColor" class="dark-input"><option value="green">Green</option><option value="blue">Blue</option><option value="amber">Amber</option><option value="rose">Rose</option><option value="violet">Violet</option><option value="slate">Slate</option></select></label>
           <label>Size<select id="boardSize" class="dark-input"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
           <label class="board-pin-control"><input id="boardPinned" type="checkbox"><span>Pin board</span></label>
         </div>
+        </details>
+        <p id="smartMatches" class="smart-matches" aria-live="polite" hidden></p>
         <input id="editingBoardId" type="hidden">
         <footer class="dialog-footer"><button class="secondary-button" type="button" data-close-dialog="boardDialog">Cancel</button><button class="accent-button" type="submit">Save board</button></footer>
       </form>
@@ -105,6 +116,9 @@
         <div class="link-url-actions"><input id="linkUrl" class="dark-input" type="text" placeholder="https://example.com" aria-describedby="linkFetchStatus" required><button id="fetchLinkDetails" class="secondary-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5.3"></path><path d="M20 4v7h-7"></path></svg>Fetch details</button></div>
         <p id="linkFetchStatus" class="link-fetch-status" aria-live="polite" hidden></p>
         <div id="linkPdfField" hidden><label for="linkPdfPage">Resume at page <span>optional</span></label><input id="linkPdfPage" class="dark-input" type="number" min="1" max="100000" step="1" inputmode="numeric" placeholder="1"></div>
+        <label for="linkTagInput">Tags <span>optional</span></label>
+        <div id="linkTags" class="dark-input tag-field"><input id="linkTagInput" type="text" autocomplete="off" maxlength="60" placeholder="Add a tag" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="linkTagList"></div>
+        <div id="linkTagList" class="tag-suggestions" role="listbox" aria-label="Tags" hidden></div>
         <label for="linkNote">Note <span>optional</span></label><textarea id="linkNote" class="dark-input" placeholder="Why this link matters" maxlength="2000"></textarea>
         <input id="linkBoardId" type="hidden"><input id="editingLinkId" type="hidden">
         <footer class="dialog-footer"><button class="secondary-button" type="button" data-close-dialog="linkDialog">Cancel</button><button class="accent-button" type="submit">Save link</button></footer>
@@ -402,6 +416,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <script src="shared.js"></script>
+    <script src="tags.js"></script>
     <script src="dashboard.js"></script>
     <script src="features.js"></script>
     <script src="palette.js"></script>

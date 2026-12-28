@@ -509,6 +509,51 @@ async function waitForTargets() {
   await client.evaluate(`(async () => { await setSetting("openLinksInNewTab", false); })()`);
   fs.rmSync(pdfPath, { force: true });
 
+  // Tags and self-filling boards, through the real dialogs.
+  const tagFlow = await client.evaluate(`(async () => {
+    const until = async (check) => { for (let i = 0; i < 100; i += 1) { if (check()) return; await new Promise((resolve) => setTimeout(resolve, 50)); } throw new Error("timed out: " + check); };
+    await updateTaboraState((state) => { state.boards = []; });
+    const board = (await addBoard(activePage().id, "Tag source")).result;
+    const link = (await addLink(board.id, { title: "Tagged page", url: "https://tagged.example/" })).result;
+    await addLink(board.id, { title: "Plain page", url: "https://plain.example/" });
+    await refresh();
+    const saved = () => appState.boards.find((item) => item.id === board.id).links.find((item) => item.id === link.id);
+    openLinkDialog(board.id, saved());
+    const input = document.querySelector("#linkTagInput");
+    input.focus();
+    input.value = "Read Later";
+    input.dispatchEvent(new Event("input"));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    input.value = "typed only";
+    nodes.linkForm.requestSubmit();
+    await until(() => !nodes.linkDialog.open && saved().tags?.length === 2);
+    openBoardDialog(null, { smart: true });
+    [...document.querySelectorAll("#smartPresets button")].at(-1).click();
+    const name = nodes.boardName.value;
+    const matches = document.querySelector("#smartMatches").textContent;
+    nodes.boardForm.requestSubmit();
+    await until(() => document.querySelector(".board-card.is-smart .bookmark-row"));
+    const rows = [...document.querySelectorAll(".board-card.is-smart .bookmark-row strong")].map((row) => row.textContent);
+    document.querySelector(".board-card.is-smart [data-tag]").click();
+    const result = {
+      tags: saved().tags, name, matches, rows,
+      search: nodes.globalSearch.value,
+      searchOpen: !nodes.searchPanel.hidden,
+      summary: nodes.searchResultsSummary.textContent,
+      stored: appState.boards.find((item) => item.smart).links.length
+    };
+    closeSearch();
+    return result;
+  })()`);
+  assert.deepEqual(tagFlow.tags, ["read later", "typed only"]);
+  assert.equal(tagFlow.name, "#read later");
+  assert.match(tagFlow.matches, /^1 link matches now/);
+  assert.deepEqual(tagFlow.rows, ["Tagged page"]);
+  assert.equal(tagFlow.search, "#read later");
+  assert.equal(tagFlow.searchOpen, true);
+  assert.equal(tagFlow.summary, "1 link tagged #read later");
+  assert.equal(tagFlow.stored, 0);
+
   const tour = await client.evaluate(`(async () => {
     await updateTaboraState((state) => {
       state.boards = [];

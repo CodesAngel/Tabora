@@ -8,7 +8,7 @@ Last updated: 2026-12-28
 
 **Next, in this order:**
 1. [ ] Upload 3.6.0 to the Chrome Web Store (only the user can). The zip is on the GitHub release, the pictures are in `docs/store/`, the texts are in `CHROMEWEBSTORE.md`.
-2. [ ] **Tags and smart filters:** the mockup was shown on 2026-12-28 and waits for the user's approval. Do not build before that. Design: small `#tag` chips on the address line, a Tags field in the link dialog, `#tag` in search, and boards that fill themselves ("Fills itself" in Add board). Links have no last-opened date today (`recentlyOpened` keeps only 50), so "not opened in 3 months" needs a new field and counts from the save date for older links.
+2. [ ] **Tags and self-filling boards** are built on `claude/dreamy-noether-jisit9` (approved mockup, 2026-12-28), under `[Unreleased]`. Not merged and not released: the user should try them first. The Store pictures and texts do not mention them yet.
 3. [ ] The user runs Link health once on their own bookmarks.
 
 **How the user wants to work:**
@@ -17,7 +17,7 @@ Last updated: 2026-12-28
 - Merge to `main` only when the user says so.
 
 **Features to build, in the suggested order** (the user has not picked one yet):
-1. **Tags and smart filters:** labels on any bookmark, and lists that fill themselves ("unread PDFs", "not opened in 3 months").
+1. ~~Tags and smart filters~~: built, see above.
 2. **Visible buttons:** link and board actions only appear on hover today.
 3. **Download a PDF with your notes in it:** a copy with highlights and drawings.
 4. **Automatic backup files:** on a schedule, with an optional password.
@@ -97,7 +97,7 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - [x] 01 Command palette (`Ctrl+K`): `palette.js`, in 3.6.0
 - [ ] 02 Session timeline
 - [ ] 03 Link peek
-- [ ] 04 Tags, smart filters and board views
+- [ ] 04 Tags, smart filters and board views: tags and self-filling boards are built (`tags.js`); board views are not.
 - [ ] 05 Library insights
 - [ ] 06 Theme studio
 - [ ] 07 Quick capture with highlights and reminders

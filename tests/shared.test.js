@@ -35,7 +35,7 @@ const navigator = {
 
 const context = vm.createContext({ chrome, navigator, console, structuredClone, URL, setTimeout, clearTimeout });
 const source = `${fs.readFileSync("shared.js", "utf8")}
-globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, annotationChanges, updateLinkAnnotations, moveLink, deletePage, setSetting, saveCurrentWindowAsBoard, recordLinkOpened, createRestorePoint, ensureDailyRestorePoint, listRestorePoints, restoreFromPoint, removeLockedPageFromRestorePoints, updateTaboraState };`;
+globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, annotationChanges, updateLinkAnnotations, moveLink, deletePage, setSetting, saveCurrentWindowAsBoard, recordLinkOpened, createRestorePoint, ensureDailyRestorePoint, listRestorePoints, restoreFromPoint, removeLockedPageFromRestorePoints, updateTaboraState, cleanTags, cleanSmart, allTags, boardLinkEntries, recordLinksOpened, boardMatches };`;
 vm.runInContext(source, context);
 
 (async () => {
@@ -503,6 +503,85 @@ vm.runInContext(source, context);
   }
   assert.equal((await api.listRestorePoints()).length, 10);
   assert.equal(Object.keys(storage).filter((key) => key.startsWith("taboraRestorePoint:")).length, 10);
+
+  // Tags are cleaned the same way everywhere.
+  assert.deepEqual(plain(api.cleanTags(["#Design", " design ", "Read   Later", "", 5, "a,b"])), ["design", "read later", "a b"]);
+  assert.equal(api.cleanTags(Array.from({ length: 50 }, (_, index) => `t${index}`)).length, 20);
+  const DAY = 86_400_000;
+  const tagBoard = (await api.addBoard("home", "Tagged")).result;
+  const tagged = (await api.addLink(tagBoard.id, { url: "https://tags.example/a", tags: ["#Design", "free"] })).result;
+  const bookLink = (await api.addLink(tagBoard.id, { url: "https://tags.example/book.pdf", tags: ["design"] })).result;
+  assert.deepEqual(plain(tagged.tags), ["design", "free"]);
+  await api.updateLink(tagBoard.id, tagged.id, { url: tagged.url, title: "A" });
+  assert.deepEqual(plain((await boardNow(tagBoard.id)).links[0].tags), ["design", "free"], "an edit without tags keeps them");
+  assert.ok(api.boardMatches(await boardNow(tagBoard.id), "#free"));
+  assert.equal(api.allTags(await api.getTaboraState()).find((item) => item.tag === "design").count, 2);
+
+  // Boards that fill themselves.
+  assert.equal(api.cleanSmart({ rules: [{ field: "kind", value: "nope" }, { field: "constructor", value: "x" }, { field: "tag", value: "#" }, null] }), null);
+  assert.equal(api.cleanSmart({ rules: "x" }), null);
+  const smartBoard = async (name, rules) => (await api.addBoard("home", name, [], null, { smart: { rules } })).result;
+  const idsOn = async (board, now) => { const state = await api.getTaboraState(); return plain(api.boardLinkEntries(state, state.boards.find((item) => item.id === board.id), now).map((entry) => entry.link.id)); };
+  const byTag = await smartBoard("By tag", [{ field: "tag", value: "design" }]);
+  assert.deepEqual(await idsOn(byTag), [tagged.id, bookLink.id]);
+  const unread = await smartBoard("Unread", [{ field: "reading", value: "unfinished" }, { field: "tag", value: "design" }]);
+  assert.deepEqual(await idsOn(unread), [bookLink.id]);
+  await api.setLinkPdfProgress(bookLink.id, 9, 10);
+  assert.deepEqual(await idsOn(unread), [bookLink.id]);
+  await api.setLinkPdfProgress(bookLink.id, 10, 10);
+  assert.deepEqual(await idsOn(unread), [], "a PDF read to its last page is finished");
+  await api.setLinkPdfProgress(bookLink.id, 1, 1);
+  assert.deepEqual(await idsOn(unread), [], "a one-page PDF is finished once opened");
+
+  const forgotten = await smartBoard("Forgotten", [{ field: "opened", value: "90" }, { field: "tag", value: "design" }]);
+  assert.deepEqual(await idsOn(forgotten), []);
+  assert.deepEqual(await idsOn(forgotten, Date.now() + 91 * DAY), [tagged.id, bookLink.id]);
+  await api.updateTaboraState((state) => {
+    for (const link of state.boards.find((board) => board.id === tagBoard.id).links) link.createdAt = Date.now() - 200 * DAY;
+    state.boards.find((board) => board.id === tagBoard.id).links[1].lastOpenedAt = Date.now() - 100 * DAY;
+  });
+  assert.deepEqual(await idsOn(forgotten), [tagged.id, bookLink.id], "the longest forgotten comes first");
+  await api.recordLinkOpened(tagBoard.id, tagged.id);
+  assert.deepEqual(await idsOn(forgotten), [bookLink.id]);
+  await api.recordLinksOpened([bookLink.id]);
+  assert.deepEqual(await idsOn(forgotten), []);
+  // Visits known only from the Recently opened list of an older version count too.
+  const older = api.createDefaultState();
+  older.boards = [{ id: "b", pageId: "home", name: "B", links: [{ id: "l", url: "https://old.example" }] }];
+  older.recentlyOpened = [{ linkId: "l", boardId: "b", openedAt: Date.now() - DAY }];
+  assert.equal(api.normalizeState(older).boards[0].links[0].lastOpenedAt, older.recentlyOpened[0].openedAt);
+
+  // Nothing is ever saved into a self-filling board, and no link is lost if one holds some anyway.
+  assert.equal((await api.addLink(byTag.id, { url: "https://tags.example/no" })).result, null);
+  await api.moveLink(tagged.id, tagBoard.id, byTag.id);
+  assert.equal((await boardNow(tagBoard.id)).links.length, 2);
+  const mixed = api.createDefaultState();
+  mixed.boards = [{ id: "m", pageId: "home", name: "M", smart: { rules: [{ field: "kind", value: "pdf" }] }, links: [{ id: "x", url: "https://keep.example" }] }];
+  assert.equal(api.normalizeState(mixed).boards[0].smart, undefined);
+  assert.equal(mixed.boards[0].links.length, 1);
+  await api.customizeBoard(tagBoard.id, { smart: { rules: [{ field: "kind", value: "pdf" }] } });
+  assert.equal((await boardNow(tagBoard.id)).smart, undefined);
+
+  // Changing rules, deleting and undoing.
+  await api.customizeBoard(byTag.id, { smart: { rules: [{ field: "tag", value: "free" }] } });
+  assert.deepEqual(await idsOn(byTag), [tagged.id]);
+  await api.undoLastAction();
+  assert.deepEqual(await idsOn(byTag), [tagged.id, bookLink.id]);
+  await api.deleteBoard(byTag.id);
+  assert.equal((await boardNow(tagBoard.id)).links.length, 2);
+  await api.restoreTrashItem((await api.getTaboraState()).trash[0].id);
+  assert.deepEqual(await idsOn(byTag), [tagged.id, bookLink.id]);
+
+  // Shared files and backups keep tags and rules.
+  const sharedState = await api.getTaboraState();
+  const sharedPage = api.parseTaboraPackage(plain(api.createTaboraPagePackage(sharedState.pages[0], sharedState.boards.filter((board) => [tagBoard.id, byTag.id].includes(board.id)))));
+  assert.deepEqual(plain(sharedPage.boards.find((board) => board.name === "Tagged").links[0].tags), ["design", "free"]);
+  assert.deepEqual(plain(sharedPage.boards.find((board) => board.name === "By tag").smart), { rules: [{ field: "tag", value: "design" }] });
+  const importedSmartPage = (await api.importTaboraPackage(plain(api.createTaboraPagePackage(sharedState.pages[0], [await boardNow(byTag.id)])), "home")).result.page;
+  assert.ok((await api.getTaboraState()).boards.find((board) => board.pageId === importedSmartPage.id).smart);
+  const backup = api.parseTaboraBackup(plain(await api.getTaboraState()));
+  assert.ok(backup.boards.find((board) => board.id === byTag.id).smart);
+  assert.deepEqual(plain(backup.boards.find((board) => board.id === tagBoard.id).links[0].tags), ["design", "free"]);
 
   console.log("shared state tests passed");
 })().catch((error) => {

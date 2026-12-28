@@ -568,6 +568,54 @@ body.light-theme .pdf-progress { background: rgba(0, 0, 0, 0.12); }
 .inline-board-input::placeholder { color: var(--muted); }
 .inline-board-form .accent-button, .inline-board-form .danger-icon-button { min-height: 44px; height: 44px; }
 .inline-board-form.is-static { position: static; width: auto !important; }
+.inline-board-smart { grid-column: 1 / -1; justify-self: start; padding: 2px 0; border: 0; background: transparent; color: var(--green); font-size: var(--text-xs); font-weight: 700; }
+.inline-board-smart:hover { text-decoration: underline; }
+
+/* Tags and boards that fill themselves (tags.js) */
+.tag-chip { display: inline-flex; flex: 0 0 auto; max-width: 130px; height: 18px; padding: 0 7px; align-items: center; overflow: hidden; border: 1px solid color-mix(in srgb, var(--green) 38%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--green) 20%, transparent); color: var(--text); font-size: 0.68rem; font-weight: 700; white-space: nowrap; }
+.tag-chip[data-tag]:hover { border-color: var(--green); }
+.tag-line.tag-line { display: flex; align-items: center; gap: 6px; }
+.tag-line-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tag-field { display: flex; min-height: 42px; padding: 7px 10px; flex-wrap: wrap; align-items: center; gap: 6px; cursor: text; }
+.tag-field:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 14%, transparent); }
+.tag-field .tag-chip { max-width: 100%; height: 24px; padding-right: 3px; gap: 2px; font-size: var(--text-xs); }
+.tag-field .tag-chip button { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); line-height: 1; }
+.tag-field .tag-chip button:hover { color: var(--text); }
+.tag-field input { min-width: 90px; flex: 1 1 90px; padding: 0; border: 0; background: transparent; color: var(--text); outline: 0; }
+.tag-field input::placeholder { color: var(--muted); opacity: 0.82; }
+.tag-suggestions { display: grid; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); }
+.tag-suggestions > div { display: flex; padding: 7px 9px; align-items: center; justify-content: space-between; gap: 10px; border-radius: 6px; font-size: var(--text-sm); cursor: pointer; }
+.tag-suggestions > div:hover, .tag-suggestions > [aria-selected="true"] { background: color-mix(in srgb, var(--green) 16%, transparent); }
+.tag-suggestions small { color: var(--muted); white-space: nowrap; }
+
+.board-card.is-smart .board-header { position: relative; }
+.board-card.is-smart .board-actions { position: absolute; right: 0; border-radius: 6px; background: var(--surface-solid); }
+.smart-mark { display: grid; margin-left: 8px; flex: 0 0 auto; color: var(--muted); }
+.smart-mark svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.smart-empty { margin: 0; padding: 10px 6px; color: var(--muted); font-size: var(--text-sm); }
+.smart-more { min-height: 34px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--green); font-size: var(--text-xs); font-weight: 700; text-align: left; }
+.smart-more:hover { background: color-mix(in srgb, var(--green) 10%, transparent); }
+
+.small-dialog.is-smart { width: min(520px, calc(100% - 32px)); }
+.smart-fields { display: grid; gap: 10px; }
+.smart-label { color: var(--muted); font-size: var(--text-xs); font-weight: 700; }
+.smart-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.smart-presets button { display: grid; align-content: start; padding: 10px 12px; gap: 1px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--text) 3%, transparent); color: var(--text); text-align: left; }
+.smart-presets button:hover { border-color: color-mix(in srgb, var(--green) 60%, transparent); }
+.smart-presets button[aria-pressed="true"] { border-color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+.smart-presets strong { font-size: var(--text-sm); }
+.smart-presets small { color: var(--muted); font-size: var(--text-xs); }
+.smart-rules { display: grid; gap: 8px; }
+.smart-rule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 30px; align-items: center; gap: 8px; }
+.smart-rule button { height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.smart-rule button:hover:not(:disabled) { color: var(--danger); }
+.smart-rule button:disabled { opacity: 0.35; cursor: default; }
+.smart-add-rule { justify-self: start; padding: 2px 0; border: 0; background: transparent; color: var(--green); font-size: var(--text-sm); font-weight: 700; }
+.smart-matches { margin: 0; color: var(--muted); font-size: var(--text-xs); }
+.smart-matches strong { color: var(--text); }
+.board-look > summary { color: var(--muted); font-size: var(--text-xs); font-weight: 700; cursor: pointer; }
+.board-look[open] > summary { margin-bottom: 10px; }
+#boardDialog:not(.is-smart) .board-look > summary { display: none; }
 @keyframes reveal-board-slot { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
 
 @media (hover: none) {

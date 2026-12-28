@@ -37,7 +37,8 @@ const clickTool = (selector) => () => document.querySelector(selector).click();
 // title and when may be functions. common: listed before you type. words: other names someone may type.
 const PALETTE_ACTIONS = [
   { title: "New board", icon: "board", words: "add create collection", key: "N", common: true, when: () => !organizeMode, run: () => openBoardDialog() },
-  { title: "Add a link…", icon: "link", words: "new create bookmark url save pdf", common: true, when: () => appState.boards.length > 0, pick: true },
+  { title: "New board that fills itself", icon: "spark", words: "add create smart auto filter tag unread rules", when: () => !organizeMode, run: () => openBoardDialog(null, { smart: true }) },
+  { title: "Add a link…", icon: "link", words: "new create bookmark url save pdf", common: true, when: () => appState.boards.some((board) => !board.smart), pick: true },
   { title: "Save open tabs as a board", icon: "window", words: "session window all", common: true, run: clickTool("#featureSaveSession") },
   { title: "Import bookmarks or links", icon: "import", words: "upload paste restore backup file", common: true, run: clickTool("#importTool") },
   { title: () => `Switch to ${appState.settings.theme === "light" ? "dark" : "light"} theme`, icon: "theme", words: "mode appearance color night day", common: true, run: () => clickTool(`.segmented-control [data-theme="${appState.settings.theme === "light" ? "dark" : "light"}"]`)() },
@@ -103,7 +104,7 @@ function paletteLinkItem(board, link) {
 
 function paletteBoardItem(board, run) {
   const page = appState.pages.find((item) => item.id === board.pageId);
-  return { title: board.name, detail: countLabel(board.links.length, "link"), icon: "board", place: page?.name || "Home", personal: true, run };
+  return { title: board.name, detail: countLabel(boardLinkEntries(appState, board).length, "link"), icon: "board", place: page?.name || "Home", personal: true, run };
 }
 
 // The current page comes first, as in search.
@@ -116,7 +117,7 @@ function paletteGroups(text) {
   const query = text.trim().toLowerCase().replace(/\s+/g, " ");
   if (palettePicking) {
     const run = (board) => () => openLinkDialog(board.id);
-    const boards = paletteBoards().map((board) => ({ rank: query ? paletteRank(query, board.name) : 0, item: paletteBoardItem(board, run(board)) }));
+    const boards = paletteBoards().filter((board) => !board.smart).map((board) => ({ rank: query ? paletteRank(query, board.name) : 0, item: paletteBoardItem(board, run(board)) }));
     return [["Add a link to", bestPaletteMatches(boards, 50)]];
   }
   const actions = PALETTE_ACTIONS.filter((action) => action.when?.() ?? true);
@@ -140,7 +141,7 @@ function paletteGroups(text) {
       item: { title: page.name, icon: "page", detail: countLabel(boardsOnPage(page.id).length, "board"), personal: true, run: () => switchToPage(page) }
     })), 4)],
     ["Boards", bestPaletteMatches(boards.map((board) => ({ rank: paletteRank(query, board.name), item: paletteBoardItem(board, () => revealBoard(board)) })), 5)],
-    ["Bookmarks", bestPaletteMatches(boards.flatMap((board) => ordered(board.links).map((link) => ({ rank: paletteRank(query, link.title, [link.url, link.note]), board, link })))
+    ["Bookmarks", bestPaletteMatches(boards.flatMap((board) => ordered(board.links).map((link) => ({ rank: paletteRank(query, link.title, [link.url, link.note, ...(link.tags || []).map((tag) => `#${tag}`)]), board, link })))
       .map(({ rank, board, link }) => ({ rank, item: { board, link } })), 20).map(({ board, link }) => paletteLinkItem(board, link))]
   ];
 }
@@ -239,7 +240,7 @@ function setPalettePicking(picking) {
 }
 
 function startPaletteBoardPick() {
-  const boards = paletteBoards();
+  const boards = paletteBoards().filter((board) => !board.smart);
   if (boards.length > 1) { setPalettePicking(true); return; }
   paletteNodes.dialog.close();
   openLinkDialog(boards[0].id);
