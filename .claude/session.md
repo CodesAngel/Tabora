@@ -4,7 +4,7 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** 3.5.2 is on `main` and tagged `v3.5.2`. It is not published to a store and has no GitHub release page yet. No CI runs on GitHub, so run the tests by hand.
+**State:** 3.5.2 is on `main`. It still needs its `v3.5.2` tag and GitHub release (cloud sessions cannot push tags) and is not published to a store. No CI runs on GitHub, so run the tests by hand.
 
 The three problems noticed during the review (middle-click, web pages ending in `.pdf`, Linux and macOS paths) are fixed on `claude/vibrant-lovelace-gy7lsh`, with one more found while testing Firefox: `sourceOrigin` in `reader.js` must not contain a port, because Firefox never matches such a pattern.
 
