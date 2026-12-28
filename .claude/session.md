@@ -4,7 +4,7 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** 3.6.0 is prepared on `claude/vibrant-lovelace-gy7lsh` and waits for the user to try it. It is not merged, tagged or published. 3.5.2 is on `main` but is skipped as a release; its notes are part of 3.6.0. Cloud sessions cannot push tags: create `v3.6.0` with the GitHub release page after the merge. No CI runs on GitHub, so run the tests by hand.
+**State:** 3.6.0 is on `main`. It is not tagged or published yet. 3.5.2 was skipped as a release; its notes are part of 3.6.0. Cloud sessions cannot push tags: create `v3.6.0` with the GitHub release page. No CI runs on GitHub, so run the tests by hand.
 
 The three problems noticed during the review (middle-click, web pages ending in `.pdf`, Linux and macOS paths) are fixed on `claude/vibrant-lovelace-gy7lsh`, with one more found while testing Firefox: `sourceOrigin` in `reader.js` must not contain a port, because Firefox never matches such a pattern.
 
@@ -14,7 +14,7 @@ The three problems noticed during the review (middle-click, web pages ending in 
    - [x] Online PDF: the browser's own question, clicked with a real mouse in Chromium and Firefox.
    - [ ] Link health: a `#section` link passes in Chromium. Try it on your own bookmarks.
    - [x] "Close tabs after Save All Tabs" leaves the window open with a new tab, in both browsers.
-2. [ ] Release 3.6.0: the user tries it, merge, GitHub release with the zip, then the stores (pictures are in `docs/store/`).
+2. [ ] Release 3.6.0: GitHub release with the zip, then the stores (pictures are in `docs/store/`).
    Show a mockup before building any new feature. Next: a mockup for tags and smart filters.
 3. [ ] Then pick from "Left to do" below.
 
