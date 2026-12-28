@@ -8,7 +8,7 @@ Last updated: 2026-12-28
 
 **Next, in this order:**
 1. [ ] Upload 3.6.0 to the Chrome Web Store (only the user can). The zip is on the GitHub release, the pictures are in `docs/store/`, the texts are in `CHROMEWEBSTORE.md`.
-2. [ ] Mockup for **tags and smart filters** (see the list below). Build it only after the user approves the mockup.
+2. [ ] **Tags and smart filters:** the mockup was shown on 2026-12-28 and waits for the user's approval. Do not build before that. Design: small `#tag` chips on the address line, a Tags field in the link dialog, `#tag` in search, and boards that fill themselves ("Fills itself" in Add board). Links have no last-opened date today (`recentlyOpened` keeps only 50), so "not opened in 3 months" needs a new field and counts from the save date for older links.
 3. [ ] The user runs Link health once on their own bookmarks.
 
 **How the user wants to work:**
@@ -127,8 +127,10 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 
 ### Open questions and follow-ups
 - [x] Firefox 162, scripted with a real mouse (2026-12-28): links, search, popup, dialogs, reader, bookmark and pasted-link import with fetched titles, Rooms, vaults, dragging, palette, restore points.
-- [ ] Not tested: `search.search` in old Firefox, and the palette on a Mac.
-- [ ] Try the reader on a large real book (300+ pages) and on a scanned PDF (search finds no text).
+- [ ] **Firefox 127 and older refuse to install Tabora** ("corrupt" / "invalid"): they reject `data_collection_permissions` in the manifest. 128 installs. The manifest has no `strict_min_version`; the user has not decided on adding `128.0`.
+- [x] `search.search` fallback (2026-12-28): works in real Firefox 109 and 110, but only in a copy without that manifest key, so no real user reaches it.
+- [x] Palette with Mac keys (2026-12-28): passes in Chromium set to report a Mac. Not tried on a real Mac.
+- [x] Reader (2026-12-28): 619-page book, real page scans and a 320-page made-up scan all pass. Idea: there is no rotate button, so sideways scans stay sideways.
 
 ### Settings window (3.5.1)
 - Settings has five pages: General (`openLinksInNewTab`, Quick Save destination, shortcut, close tabs), Layout (density, toolbar and extras; nav id `data-settings-view="appearance"`), PDF reader, Tools, Data and backup (Account and Support merged; Reset in its own box). `data-view` names: general, appearance, reader, tools, data.
