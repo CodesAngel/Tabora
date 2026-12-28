@@ -369,6 +369,7 @@
     <dialog id="shortcutsDialog" class="app-dialog small-dialog shortcuts-dialog" aria-labelledby="shortcutsDialogTitle">
       <header class="dialog-header"><div><span class="eyebrow">Keyboard</span><h2 id="shortcutsDialogTitle">Shortcuts</h2></div><button class="dialog-close" type="button" data-close-dialog="shortcutsDialog" aria-label="Close">&times;</button></header>
       <dl class="shortcut-list">
+        <div><dt><kbd data-palette-modifier>Ctrl</kbd> + <kbd>K</kbd></dt><dd>Command palette: run any action</dd></div>
         <div><dt><kbd>/</kbd></dt><dd>Search bookmarks</dd></div>
         <div><dt><kbd>Enter</kbd></dt><dd>Open the first result</dd></div>
         <div><dt><kbd>Shift</kbd> + <kbd>Enter</kbd></dt><dd>Search the web</dd></div>
@@ -381,10 +382,22 @@
       </dl>
     </dialog>
 
+    <dialog id="commandPalette" class="command-palette" aria-labelledby="commandPaletteTitle">
+      <h2 id="commandPaletteTitle" class="visually-hidden">Command palette</h2>
+      <div class="palette-input-row">
+        <svg class="palette-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16.5 16.5 4 4"></path></svg>
+        <input id="paletteInput" type="text" maxlength="200" autocomplete="off" spellcheck="false" role="combobox" aria-label="Type an action, page, board or bookmark" aria-expanded="true" aria-autocomplete="list" aria-controls="paletteResults">
+        <kbd>Esc</kbd>
+      </div>
+      <div id="paletteResults" class="palette-results" role="listbox" aria-label="Results"></div>
+      <footer class="palette-footer"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> run</span><span><kbd data-palette-modifier>Ctrl</kbd> + <kbd>K</kbd> open or close</span></footer>
+    </dialog>
+
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <script src="shared.js"></script>
     <script src="dashboard.js"></script>
     <script src="features.js"></script>
+    <script src="palette.js"></script>
   </body>
 </html>

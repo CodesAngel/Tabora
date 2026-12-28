@@ -959,6 +959,64 @@ async function waitForTargets() {
   assert.equal(allPages.seen.length >= 2, true);
   assert.equal(allPages.hiddenWhenOff, true);
 
+  // Command palette: real key presses, actions, bookmarks, jumping to a board on another page, and picking a board for a link.
+  const press = async (key, code, keyCode, modifiers = 0) => {
+    await client.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, windowsVirtualKeyCode: keyCode, modifiers });
+    await client.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: keyCode, modifiers });
+  };
+  const pressCtrlK = () => press("k", "KeyK", 75, process.platform === "darwin" ? 4 : 2);
+  const typeInPalette = async (text) => {
+    await client.evaluate(`paletteNodes.input.value = ""`);
+    await client.send("Input.insertText", { text });
+  };
+  const paletteRows = () => client.evaluate(`[...document.querySelectorAll(".palette-row")].map((row) => row.querySelector("strong").textContent)`);
+  const paletteSetup = await client.evaluate(`(async () => {
+    const here = (await addBoard(activePage().id, "Palette here", [{ title: "Palette docs", url: "https://example.com/palette-docs" }])).result;
+    const { result: otherPage } = await addPage("Palette page");
+    const there = (await addBoard(otherPage.id, "Far board")).result;
+    await refresh();
+    return { home: activePage().id, here: here.id, there: there.id, other: otherPage.id };
+  })()`);
+  await client.send("Page.bringToFront");
+  await pressCtrlK();
+  assert.equal(await client.evaluate(`paletteNodes.dialog.open && document.activeElement === paletteNodes.input`), true);
+  assert.equal((await paletteRows()).includes("New board"), true);
+  await pressCtrlK();
+  assert.equal(await client.evaluate(`paletteNodes.dialog.open`), false);
+  await pressCtrlK();
+  await typeInPalette("vault");
+  assert.equal((await paletteRows())[0], "Lock a page in a vault");
+  await press("Enter", "Enter", 13);
+  await waitFor(client, `!paletteNodes.dialog.open && featureNodes.dialog.open && document.querySelector('[data-feature-section="vaults"]').classList.contains("active")`, "the palette to open Vaults");
+  await pressCtrlK();
+  assert.equal(await client.evaluate(`paletteNodes.dialog.open`), false, "the palette must not open over another dialog");
+  await client.evaluate(`featureNodes.dialog.close()`);
+  await pressCtrlK();
+  await typeInPalette("palette do");
+  assert.deepEqual(await paletteRows(), ["Palette docs"]);
+  await typeInPalette("far bo");
+  await press("Enter", "Enter", 13);
+  await waitFor(client, `activePage().id === "${paletteSetup.other}" && Boolean(document.querySelector('.board-card.is-revealed[data-board-id="${paletteSetup.there}"]'))`, "the palette to jump to a board");
+  await pressCtrlK();
+  await typeInPalette("add a link");
+  await press("Enter", "Enter", 13);
+  assert.equal((await paletteRows())[0], "Far board");
+  await typeInPalette("palette here");
+  await press("Enter", "Enter", 13);
+  assert.equal(await client.evaluate(`nodes.linkDialog.open && nodes.linkBoardId.value`), paletteSetup.here);
+  await client.evaluate(`nodes.linkDialog.close()`);
+  await pressCtrlK();
+  await typeInPalette("zzz-nothing");
+  assert.deepEqual(await paletteRows(), ["Search the web for “zzz-nothing”"]);
+  await client.evaluate(`(async () => {
+    paletteNodes.dialog.close();
+    await switchToPage(appState.pages.find((page) => page.id === "${paletteSetup.home}"));
+    await deleteBoard("${paletteSetup.here}");
+    await deleteBoard("${paletteSetup.there}");
+    await updateTaboraState((state) => { state.pages = state.pages.filter((page) => page.id !== "${paletteSetup.other}"); });
+    await refresh();
+  })()`);
+
   const popupUrl = new URL("popup.html", page.url).href;
   await client.send("Page.navigate", { url: popupUrl });
   // Wait until the popup has applied its theme instead of sleeping a fixed time.

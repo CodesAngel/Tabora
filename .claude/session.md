@@ -15,7 +15,7 @@ The three problems noticed during the review (middle-click, web pages ending in 
    - [ ] Link health: a `#section` link passes in Chromium. Try it on your own bookmarks.
    - [x] "Close tabs after Save All Tabs" leaves the window open with a new tab, in both browsers.
 2. [ ] Publish 3.5.2: store screenshots (1280x800) and the 440x280 promo tile are still missing, then upload the zip.
-   Show a mockup before building any new feature. Command palette and restore points come next.
+   Show a mockup before building any new feature. Restore points come next (mockup shown, not approved yet).
 3. [ ] Then pick from "Left to do" below.
 
 **Firefox rules found while testing:** call `permissions.request` before any `await` in a click handler, or Firefox refuses to ask. Firefox cannot read or open `file:` addresses at all (`canOpenLocalFiles`), so local PDFs always go through the file picker.
@@ -82,7 +82,7 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 
 ### ux-mockups-2 (Tabora 2.0 concepts)
 - [ ] 00 New home: clock, speed dial, continue, resurface
-- [ ] 01 Command palette (`Ctrl+K`)
+- [x] 01 Command palette (`Ctrl+K`): `palette.js`, on `claude/vibrant-lovelace-gy7lsh`, unreleased
 - [ ] 02 Session timeline
 - [ ] 03 Link peek
 - [ ] 04 Tags, smart filters and board views

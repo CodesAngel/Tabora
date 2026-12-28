@@ -45,6 +45,7 @@
 ### Find
 
 - **Search in the header** across every page: titles, addresses, notes, and board and page names. Results from the current page come first, and results from other pages show which page they are on. Press <kbd>/</kbd> to start, <kbd>Enter</kbd> to open the first result, or <kbd>Shift</kbd>+<kbd>Enter</kbd> to search the web with your default search engine.
+- **Command palette** with <kbd>Ctrl</kbd>+<kbd>K</kbd>: type a few letters to run any action, open a bookmark, or jump to a page or board.
 - **Recently opened** links sit in a row above your boards (you can hide it in *Settings → Layout*).
 - **Tips** point out one feature at a time, such as search, the popup or page shortcuts, and stop once you have used it or dismissed it (you can turn them off in *Settings → Layout*).
 - **Real site icons** in Chromium browsers, read from the browser's own icon cache: no network request and no site-access prompt. Sites the browser has never visited keep a letter tile.
@@ -113,6 +114,7 @@ Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons listings are coming
 | Shortcut | Action |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> | Save the current tab to Quick Saves (works on any page) |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Open the command palette (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) |
 | <kbd>/</kbd> | Open search |
 | <kbd>Enter</kbd> | Open the first search result |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Search the web for what you typed |
@@ -192,6 +194,7 @@ tabora/
 ├── dashboard.html/js   The new-tab dashboard
 ├── features.js         Workspace tools: overview, recent activity, link health, Smart Organize,
 │                       moods, vaults, rooms
+├── palette.js          The command palette (Ctrl+K)
 ├── popup.html/js       The toolbar popup
 ├── reader.html/js/css  The PDF reader that remembers your page
 ├── vendor/pdfjs/       pdf.js 6.5.438 (Apache-2.0), unmodified; see vendor/pdfjs/README.txt
@@ -247,7 +250,6 @@ node tests/browser-smoke.js
 
 Ideas being explored for upcoming releases:
 
-- A **command palette** (<kbd>Ctrl</kbd>+<kbd>K</kbd>) to search and run any action from the keyboard
 - A **session timeline** with automatic snapshots of closed windows
 - **Tags, saved filters** and List, Tiles or Queue views for each board
 - A **theme studio** with accent colors picked automatically from the wallpaper

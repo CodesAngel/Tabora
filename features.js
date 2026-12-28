@@ -461,13 +461,18 @@ document.querySelector("#featureSaveSession").addEventListener("click", async ()
   await refresh(result.duplicateCount ? `Session saved · ${result.duplicateCount} duplicates skipped` : "Current session saved");
 });
 
-document.querySelector("#featureUndo").addEventListener("click", async () => {
+async function undoLastChange({ announceEmpty = false } = {}) {
   const label = await undoLastAction();
-  if (!label) return;
+  if (!label) {
+    if (announceEmpty) showToast("Nothing to undo");
+    return;
+  }
   featureNodes.dialog.close();
   await refresh(`${label} undone`);
   await applyAppearance();
-});
+}
+
+document.querySelector("#featureUndo").addEventListener("click", () => undoLastChange());
 
 document.querySelector("#checkLinks").addEventListener("click", async () => {
   try {

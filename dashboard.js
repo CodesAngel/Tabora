@@ -438,6 +438,11 @@ const HINTS = [
     action: { label: "Try it", run: () => openSearch() }
   },
   {
+    id: "palette",
+    text: ["Press ", { key: /Mac/.test(navigator.platform) ? "⌘" : "Ctrl" }, "+", { key: "K" }, " to run any action by typing its name."],
+    action: { label: "Try it", run: () => openPalette() }
+  },
+  {
     id: "popup",
     text: ["Click Tabora in the browser toolbar to save the tab you are on, or press ", { key: "Ctrl" }, "+", { key: "Shift" }, "+", { key: "Y" }, "."],
     done: () => Boolean(appState.settings.lastSaveBoardId) || appState.boards.some((board) => board.quickSave)
@@ -2790,14 +2795,18 @@ document.addEventListener("click", (event) => {
   if (!event.target.closest("#appearancePanel, #wallpaperTool, #deleteConfirmDialog")) closeAppearancePanel();
   if (!event.target.closest("#searchPanel") && !event.target.closest("#searchTool") && !event.target.closest("#headerSearch")) closeSearch();
 });
-async function switchToPageNumber(number) {
-  const page = ordered(appState.pages)[number - 1];
+async function switchToPage(page) {
   if (!page || page.id === activePage().id) return;
-  markHintSeen("pages");
   closeSearch();
   setCurrentPage(page.id);
   render();
   await setSetting("activePageId", page.id);
+}
+
+async function switchToPageNumber(number) {
+  const page = ordered(appState.pages)[number - 1];
+  if (page && page.id !== activePage().id) markHintSeen("pages");
+  await switchToPage(page);
 }
 
 document.addEventListener("keydown", (event) => {
