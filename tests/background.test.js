@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const source = fs.readFileSync("background.js", "utf8");
 
 function loadBackground({ useBrowserNamespace = false, workerContext = true } = {}) {
-  const listeners = { recorded: [] };
+  const listeners = { recorded: [], work: [], messages: [] };
   const chrome = {
     action: {
       setBadgeBackgroundColor: async () => {},
@@ -14,7 +14,7 @@ function loadBackground({ useBrowserNamespace = false, workerContext = true } = 
       setTitle: async () => {}
     },
     commands: { onCommand: { addListener: (listener) => { listeners.command = listener; } } },
-    runtime: { id: "tabora-test", onMessage: { addListener: (listener) => { listeners.message = listener; } } },
+    runtime: { id: "tabora-test", onMessage: { addListener: (listener) => { listeners.messages.push(listener); listeners.message = (...args) => listeners.messages.map((item) => item(...args)).find(Boolean); } } },
     tabs: { query: async () => [] }
   };
   const context = {
@@ -25,6 +25,8 @@ function loadBackground({ useBrowserNamespace = false, workerContext = true } = 
     getTaboraState: async () => ({ boards: [], settings: {} }),
     normalizeUrl: () => "",
     recordLinkOpened: async (boardId, linkId) => { listeners.recorded.push([boardId, linkId]); },
+    updateLinkAnnotations: async (linkId, changes) => { listeners.work.push([linkId, changes]); },
+    setLinkPdfProgress: async (...args) => { listeners.work.push(args); },
     setTimeout
   };
   if (workerContext) context.importScripts = () => {};
@@ -47,6 +49,15 @@ test("background records opened links only for its own extension's messages", ()
   listeners.message({ type: "unrelated" }, { id: "tabora-test" }, (value) => responses.push(value));
   assert.deepEqual(listeners.recorded, [["board-1", "link-1"]]);
   assert.equal(responses.length, 1);
+});
+
+test("background finishes the save of a closing PDF tab", async () => {
+  const listeners = loadBackground();
+  const message = { type: "tabora:save-reader-work", linkId: "link-1", changes: { pins: { set: [], remove: ["p"] } }, progress: { page: 3, pages: 9, zoom: 0 } };
+  assert.equal(listeners.message(message, { id: "someone-else" }, () => {}), undefined);
+  const response = await new Promise((resolve) => assert.equal(listeners.message(message, { id: "tabora-test" }, resolve), true));
+  assert.equal(response.saved, true);
+  assert.deepEqual(listeners.work, [["link-1", message.changes], ["link-1", 3, 9, 0]]);
 });
 
 test("background starts with Firefox's browser namespace", () => {

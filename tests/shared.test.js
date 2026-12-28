@@ -35,7 +35,7 @@ const navigator = {
 
 const context = vm.createContext({ chrome, navigator, console, structuredClone, URL, setTimeout, clearTimeout });
 const source = `${fs.readFileSync("shared.js", "utf8")}
-globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, setLinkAnnotations };`;
+globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, annotationChanges, updateLinkAnnotations, moveLink, deletePage, setSetting };`;
 vm.runInContext(source, context);
 
 (async () => {
@@ -313,11 +313,20 @@ vm.runInContext(source, context);
   });
   const withPin = api.cleanAnnotations({ pins: [{ id: "p1", page: 5, x: 0.4, y: 0.6, text: "  remember this \n line two " }, { page: 5, x: 0.4, y: 0.6, text: "   " }, { page: 0, x: 0.1, y: 0.1, text: "bad page" }] });
   assert.deepEqual(JSON.parse(JSON.stringify(withPin)), { pins: [{ id: "p1", page: 5, x: 0.4, y: 0.6, text: "remember this \n line two" }] });
-  await api.setLinkAnnotations(readerLink.id, notes);
+  await api.updateLinkAnnotations(readerLink.id, api.annotationChanges(null, notes));
   readerState = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === readerLink.id);
   assert.equal(readerState.annotations.highlights.length, 1);
   assert.equal(readerState.annotations.strokes[0].page, 3);
-  await api.setLinkAnnotations(readerLink.id, null);
+  // Two tabs start from the same notes; each one's additions and removals are kept.
+  const pin = (id) => ({ id, page: 1, x: 0.1, y: 0.1, text: id });
+  await api.updateLinkAnnotations(readerLink.id, api.annotationChanges(notes, { ...notes, pins: [pin("tab1")] }));
+  await api.updateLinkAnnotations(readerLink.id, api.annotationChanges(notes, { highlights: notes.highlights, pins: [pin("tab2")] }));
+  readerState = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === readerLink.id);
+  assert.deepEqual([...readerState.annotations.pins.map((item) => item.id)], ["tab1", "tab2"]);
+  assert.equal(readerState.annotations.strokes, undefined);
+  assert.equal(readerState.annotations.highlights.length, 1);
+  assert.equal(api.annotationChanges(notes, structuredClone(notes)), null);
+  await api.updateLinkAnnotations(readerLink.id, api.annotationChanges(readerState.annotations, null));
   readerState = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id).links.find((link) => link.id === readerLink.id);
   assert.equal(readerState.annotations, undefined);
 
@@ -341,6 +350,57 @@ vm.runInContext(source, context);
   await api.addLink(pdfBoard.id, { url: "https://example.com/public" });
   const sharedBoard = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id);
   assert.ok(!JSON.stringify(api.createTaboraBoardPackage(sharedBoard)).includes("file:"));
+
+  // Undo takes back one action and keeps everything saved after it.
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const boardNow = async (id) => (await api.getTaboraState()).boards.find((board) => board.id === id);
+  const keep = (await api.addBoard("home", "Undo keep")).result;
+  const gone = (await api.addBoard("home", "Undo gone", [{ url: "https://undo-gone.com" }])).result;
+  const beforeDelete = plain(await api.getTaboraState());
+  await api.deleteBoard(gone.id);
+  assert.equal(await api.undoLastAction(), "Board deletion");
+  assert.deepEqual(plain((await api.getTaboraState()).trash), beforeDelete.trash);
+  assert.deepEqual(plain(await boardNow(gone.id)), beforeDelete.boards.find((board) => board.id === gone.id));
+  await api.deleteBoard(gone.id);
+  const later = (await api.addLink(keep.id, { url: "https://undo-later.com" })).result;
+  await api.setSetting("compactMode", false);
+  await api.undoLastAction();
+  assert.equal((await boardNow(gone.id)).links.length, 1);
+  assert.equal((await boardNow(keep.id)).links[0].id, later.id);
+  assert.equal((await api.getTaboraState()).settings.compactMode, false);
+
+  // A moved link goes back, with an edit made after the move.
+  await api.moveLink(later.id, keep.id, gone.id);
+  await api.updateLink(gone.id, later.id, { title: "Edited later" });
+  await api.undoLastAction();
+  assert.equal((await boardNow(keep.id)).links[0].title, "Edited later");
+  assert.equal((await boardNow(gone.id)).links.length, 1);
+
+  // An imported board that got a new link stays, without the imported links.
+  await api.importLinkGroups("home", [{ name: "Undo import", links: [{ url: "https://undo-import.com" }] }]);
+  const undoImportBoard = (await api.getTaboraState()).boards.find((board) => board.name === "Undo import");
+  await api.addLink(undoImportBoard.id, { url: "https://undo-added.com" });
+  await api.undoLastAction();
+  assert.deepEqual(plain((await boardNow(undoImportBoard.id)).links.map((link) => link.url)), ["https://undo-added.com/"]);
+
+  // A deleted bookmark whose board is gone too stays in Trash instead of vanishing.
+  await api.deleteLink(keep.id, later.id);
+  storage.taboraV2.boards = storage.taboraV2.boards.filter((board) => board.id !== keep.id);
+  await api.undoLastAction();
+  assert.ok((await api.getTaboraState()).trash.some((item) => item.value.id === later.id));
+
+  // A deleted page comes back with its boards.
+  const undoPage = (await api.addPage("Undo page")).result;
+  const undoPageBoard = (await api.addBoard(undoPage.id, "On page", [{ url: "https://undo-page.com" }])).result;
+  await api.deletePage(undoPage.id);
+  await api.undoLastAction();
+  assert.equal((await boardNow(undoPageBoard.id)).pageId, undoPage.id);
+  assert.equal((await boardNow(undoPageBoard.id)).links.length, 1);
+  assert.ok(!(await api.getTaboraState()).trash.some((item) => item.value.id === undoPageBoard.id));
+
+  // Snapshots written by older versions hold a whole state and are ignored.
+  storage.taboraUndo = { label: "Old", state: api.createDefaultState() };
+  assert.equal(await api.undoLastAction(), null);
 
   console.log("shared state tests passed");
 })().catch((error) => {

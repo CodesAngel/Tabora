@@ -296,14 +296,120 @@ async function saveTaboraState(state) {
   return normalized;
 }
 
-async function saveUndoSnapshot(state, label = "Last change") {
-  const snapshot = structuredClone(state);
-  await taboraApi.storage.local.set({ [TABORA_UNDO_KEY]: { label, state: snapshot, savedAt: Date.now() } });
+// Undo stores what one action changed, not a copy of the whole state, so work saved after the action survives an undo.
+// Every item becomes a flat record: boards without their links, links with the id of their board.
+function undoRecords(state) {
+  const byId = (items, key = "id") => new Map(items.map((item) => [item[key], item]));
+  return {
+    pages: byId(state.pages),
+    boards: byId(state.boards.map(({ links, ...board }) => board)),
+    links: byId(state.boards.flatMap((board) => board.links.map((link) => ({ ...link, boardId: board.id })))),
+    trash: byId(state.trash),
+    recentlyOpened: byId(state.recentlyOpened, "linkId"),
+    moods: byId(state.moods),
+    vaults: byId(state.vaults),
+    settings: new Map([["settings", state.settings]])
+  };
 }
 
+function sameValue(a, b) {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+// { links: { created: [id], removed: [record], edited: [{ id, fields: [{ key, before, after }] }] }, … }, or null when nothing changed.
+// "before" is left out when the field did not exist.
+function createUndoChanges(beforeState, afterState) {
+  const before = undoRecords(beforeState);
+  const after = undoRecords(afterState);
+  const changes = {};
+  for (const name of Object.keys(before)) {
+    const created = [...after[name].keys()].filter((id) => !before[name].has(id));
+    const removed = [];
+    const edited = [];
+    for (const [id, old] of before[name]) {
+      const current = after[name].get(id);
+      if (!current) { removed.push(old); continue; }
+      const fields = [...new Set([...Object.keys(old), ...Object.keys(current)])]
+        .filter((key) => !sameValue(old[key], current[key]))
+        .map((key) => ({ key, after: current[key] ?? null, ...(old[key] === undefined ? {} : { before: old[key] }) }));
+      if (fields.length) edited.push({ id, fields });
+    }
+    if (created.length || removed.length || edited.length) changes[name] = { created, removed, edited };
+  }
+  return Object.keys(changes).length ? changes : null;
+}
+
+function applyUndoChanges(state, changes) {
+  const change = (name) => changes[name] || { created: [], removed: [], edited: [] };
+  const findBoard = (id) => state.boards.find((board) => board.id === id);
+  const liveLinks = () => new Map(state.boards.flatMap((board) => board.links.map((link) => [link.id, { link, board }])));
+  // A field changed again after the action keeps its newer value.
+  const revertFields = (item, fields) => {
+    for (const field of fields) {
+      if (!sameValue(item[field.key], field.after)) continue;
+      if (Object.hasOwn(field, "before")) item[field.key] = field.before;
+      else delete item[field.key];
+    }
+  };
+
+  for (const [name, key] of [["pages", "id"], ["boards", "id"], ["trash", "id"], ["recentlyOpened", "linkId"], ["moods", "id"], ["vaults", "id"]]) {
+    const live = new Map(state[name].map((item) => [item[key], item]));
+    for (const { id, fields } of change(name).edited) if (live.has(id)) revertFields(live.get(id), fields);
+    for (const item of change(name).removed) {
+      if (!live.has(item[key])) state[name].push(name === "boards" ? { ...item, links: [] } : item);
+    }
+  }
+  for (const { fields } of change("settings").edited) revertFields(state.settings, fields);
+  for (const board of state.boards) {
+    if (!state.pages.some((page) => page.id === board.pageId)) board.pageId = "home";
+  }
+
+  const links = liveLinks();
+  for (const { id, fields } of change("links").edited) {
+    const entry = links.get(id);
+    if (!entry) continue;
+    revertFields(entry.link, fields.filter((field) => field.key !== "boardId"));
+    const move = fields.find((field) => field.key === "boardId");
+    const target = move && entry.board.id === move.after ? findBoard(move.before) : null;
+    if (!target) continue;
+    entry.board.links = entry.board.links.filter((link) => link.id !== id);
+    target.links.push(entry.link);
+  }
+  for (const { boardId, ...link } of change("links").removed) {
+    if (!links.has(link.id)) findBoard(boardId)?.links.push(link);
+  }
+
+  // Take back what the action created, but keep boards and pages that hold something added since.
+  const createdLinks = new Set(change("links").created);
+  const createdBoards = new Set(change("boards").created);
+  const createdPages = new Set(change("pages").created);
+  for (const board of state.boards) {
+    board.links = ordered(board.links.filter((link) => !createdLinks.has(link.id))).map((link, order) => ({ ...link, order }));
+  }
+  state.boards = state.boards.filter((board) => !createdBoards.has(board.id) || board.links.length);
+  state.pages = state.pages.filter((page) => !createdPages.has(page.id) || state.boards.some((board) => board.pageId === page.id));
+  const createdMoods = new Set(change("moods").created);
+  const createdVaults = new Set(change("vaults").created);
+  const createdRecent = new Set(change("recentlyOpened").created);
+  state.moods = state.moods.filter((mood) => !createdMoods.has(mood.id));
+  state.vaults = state.vaults.filter((vault) => !createdVaults.has(vault.id));
+  state.recentlyOpened = state.recentlyOpened.filter((item) => !createdRecent.has(item.linkId))
+    .sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0));
+  // A trash entry only goes away once its item is really back; its board may have been deleted since.
+  const createdTrash = new Set(change("trash").created);
+  const restoredLinks = liveLinks();
+  const removedIds = new Set([...change("links").removed, ...change("boards").removed].map((item) => item.id));
+  state.trash = state.trash.filter((item) => {
+    const isBack = restoredLinks.has(item.value?.id) || Boolean(findBoard(item.value?.id));
+    return !createdTrash.has(item.id) || (removedIds.has(item.value?.id) && !isBack);
+  }).sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+  return state;
+}
+
+// Snapshots from version 3.5.1 and older hold a whole old state; restoring one would erase newer work, so they are ignored.
 async function getUndoSnapshot() {
   const data = await taboraApi.storage.local.get(TABORA_UNDO_KEY);
-  return data[TABORA_UNDO_KEY] || null;
+  return data[TABORA_UNDO_KEY]?.changes ? data[TABORA_UNDO_KEY] : null;
 }
 
 // The dashboard, popup, and background all write the same key, so serialize read-modify-write cycles.
@@ -316,8 +422,8 @@ function withStateLock(task) {
 async function undoLastAction() {
   return withStateLock(async () => {
     const snapshot = await getUndoSnapshot();
-    if (!snapshot?.state) return null;
-    await saveTaboraState(snapshot.state);
+    if (!snapshot) return null;
+    await saveTaboraState(applyUndoChanges(await getTaboraState(), snapshot.changes));
     await taboraApi.storage.local.remove(TABORA_UNDO_KEY);
     return snapshot.label;
   });
@@ -326,9 +432,14 @@ async function undoLastAction() {
 async function updateTaboraState(updater, options = {}) {
   return withStateLock(async () => {
     const state = await getTaboraState();
-    if (options.undoLabel) await saveUndoSnapshot(state, options.undoLabel);
+    const before = options.undoLabel ? structuredClone(state) : null;
     const result = await updater(state);
-    await saveTaboraState(state);
+    normalizeState(state);
+    const changes = before ? createUndoChanges(before, state) : null;
+    await taboraApi.storage.local.set({
+      [TABORA_STORAGE_KEY]: state,
+      ...(changes ? { [TABORA_UNDO_KEY]: { label: options.undoLabel, changes, savedAt: Date.now() } } : {})
+    });
     return { state, result };
   });
 }
@@ -487,12 +598,33 @@ function cleanAnnotations(value) {
   return notes.highlights || notes.strokes || notes.pins ? notes : null;
 }
 
-// The reader saves its highlights and strokes here.
-async function setLinkAnnotations(linkId, annotations) {
+// What changed between two sets of annotations: { highlights?: { set, remove }, … }, or null.
+function annotationChanges(before, after) {
+  const changes = {};
+  for (const kind of ["highlights", "strokes", "pins"]) {
+    const old = new Map((before?.[kind] || []).map((item) => [item.id, JSON.stringify(item)]));
+    const items = after?.[kind] || [];
+    const ids = new Set(items.map((item) => item.id));
+    const set = items.filter((item) => old.get(item.id) !== JSON.stringify(item));
+    const remove = [...old.keys()].filter((id) => !ids.has(id));
+    if (set.length || remove.length) changes[kind] = { set, remove };
+  }
+  return Object.keys(changes).length ? changes : null;
+}
+
+// The reader saves only its own changes, so two tabs with the same PDF never overwrite each other's notes.
+async function updateLinkAnnotations(linkId, changes) {
   return updateTaboraState((state) => {
     const link = state.boards.flatMap((board) => board.links).find((item) => item.id === linkId);
     if (!link || !isPdfUrl(link.url)) return;
-    const notes = cleanAnnotations(annotations);
+    const merged = { ...link.annotations };
+    for (const [kind, { set, remove }] of Object.entries(changes)) {
+      const items = new Map((merged[kind] || []).map((item) => [item.id, item]));
+      for (const id of remove) items.delete(id);
+      for (const item of set) items.set(item.id, item);
+      merged[kind] = [...items.values()];
+    }
+    const notes = cleanAnnotations(merged);
     if (notes) link.annotations = notes;
     else delete link.annotations;
   });

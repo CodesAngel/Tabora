@@ -1,4 +1,4 @@
-/* global TABORA_HIGHLIGHT_COLORS, TABORA_PEN_COLORS, TABORA_MAX_STROKES, TABORA_MAX_PINS, setLinkAnnotations, makeId, taboraApi, getTaboraState, setLinkPdfProgress, linkOpenUrl, isLocalPdfUrl, isPdfUrl, cleanPdfPage, cleanPdfPageCount, cleanPdfZoom */
+/* global TABORA_HIGHLIGHT_COLORS, TABORA_PEN_COLORS, TABORA_MAX_STROKES, TABORA_MAX_PINS, annotationChanges, updateLinkAnnotations, makeId, taboraApi, getTaboraState, setLinkPdfProgress, linkOpenUrl, isLocalPdfUrl, isPdfUrl, cleanPdfPage, cleanPdfPageCount, cleanPdfZoom */
 "use strict";
 
 // Tabora's own PDF reader. It draws the pages itself (pdf.js), so it knows which page you are on
@@ -329,7 +329,6 @@ async function openDocument(data) {
   });
   nodes.pages.append(...boxes);
   notes = { highlights: [], strokes: [], pins: [] };
-  notesSaved = "";
   undoStack.length = 0;
   setDrawMode(false);
   hideMarkBar();
@@ -718,17 +717,47 @@ function scheduleSave() {
   saveTimer = setTimeout(() => { void flushSave(); }, SAVE_DELAY_MS);
 }
 
-async function flushSave() {
-  clearTimeout(saveTimer);
-  if (!link || !pdfDoc || settings?.incognitoMode) return;
+const canSave = () => Boolean(link && pdfDoc) && !settings?.incognitoMode;
+
+function unsavedProgress() {
   const page = currentPage > 1 ? currentPage : 0;
   const zoom = fitMode ? 0 : cleanPdfZoom(scale * 100);
-  if (page === savedPage && pageCount === savedPages && zoom === savedZoom) return;
+  return page === savedPage && pageCount === savedPages && zoom === savedZoom ? null : { page, pages: pageCount, zoom };
+}
+
+function markProgressSaved({ page, pages, zoom }) {
   savedPage = page;
-  savedPages = pageCount;
+  savedPages = pages;
   savedZoom = zoom;
+}
+
+// Closing the tab stops its own storage writes halfway, so the background worker finishes them.
+async function saveWhenHidden() {
+  if (!canSave()) return;
+  clearTimeout(saveTimer);
+  clearTimeout(notesTimer);
+  const sent = structuredClone(notes);
+  const changes = annotationChanges(link.annotations, sent);
+  const progress = unsavedProgress();
+  if (!changes && !progress) return;
   try {
-    await setLinkPdfProgress(link.id, currentPage, pageCount, zoom);
+    const response = await taboraApi.runtime.sendMessage({ type: "tabora:save-reader-work", linkId: link.id, changes, progress });
+    if (!response?.saved) throw new Error("The background worker did not save");
+    link.annotations = sent;
+    if (progress) markProgressSaved(progress);
+  } catch {
+    await Promise.all([flushNotes(), flushSave()]);
+  }
+}
+
+async function flushSave() {
+  clearTimeout(saveTimer);
+  if (!canSave()) return;
+  const progress = unsavedProgress();
+  if (!progress) return;
+  try {
+    await setLinkPdfProgress(link.id, progress.page, progress.pages, progress.zoom);
+    markProgressSaved(progress);
   } catch (error) {
     console.error("Could not save the reading position", error);
   }
@@ -983,7 +1012,6 @@ nodes.scroll.addEventListener("drop", (event) => {
 // ---- Highlights and pen ----
 
 let notes = { highlights: [], strokes: [], pins: [] };
-let notesSaved = "";
 let notesTimer = 0;
 let drawMode = false;
 let eraser = false;
@@ -1017,7 +1045,6 @@ function loadNotes() {
     strokes: Array.isArray(saved?.strokes) ? structuredClone(saved.strokes) : [],
     pins: Array.isArray(saved?.pins) ? structuredClone(saved.pins) : []
   };
-  notesSaved = JSON.stringify(notes);
   boxes.forEach((_, index) => redrawNotes(index));
 }
 
@@ -1071,12 +1098,14 @@ function scheduleNotesSave() {
 
 async function flushNotes() {
   clearTimeout(notesTimer);
-  if (!link || !pdfDoc || settings?.incognitoMode) return;
-  const json = JSON.stringify(notes);
-  if (json === notesSaved) return;
-  notesSaved = json;
+  if (!canSave()) return;
+  const sent = structuredClone(notes);
+  const changes = annotationChanges(link.annotations, sent);
+  if (!changes) return;
   try {
-    await setLinkAnnotations(link.id, notes);
+    await updateLinkAnnotations(link.id, changes);
+    // link.annotations is what this tab knows is saved. It moves on only now, so a cut-off save is sent again.
+    link.annotations = sent;
   } catch (error) {
     console.error("Could not save the highlights and drawings", error);
   }
@@ -1344,7 +1373,7 @@ nodes.drawBar.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.target instanceof HTMLInputElement) return;
-  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z" && pdfDoc) { event.preventDefault(); undoNote(); }
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z" && pdfDoc && !(event.target instanceof HTMLTextAreaElement)) { event.preventDefault(); undoNote(); }
   if (event.key === "Escape") { if (drawMode) setDrawMode(false); else if (noteMode) setNoteMode(false); else hideMarkBar(); }
 });
 
@@ -1573,10 +1602,10 @@ new ResizeObserver(() => {
   resizeTimer = setTimeout(() => { if (fitMode || !tops.length) layout(); else syncRendering(); }, 100);
 }).observe(nodes.scroll);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") { void flushSave(); void flushNotes(); }
+  if (document.visibilityState === "hidden") void saveWhenHidden();
   else layout();
 });
-window.addEventListener("pagehide", () => { void flushSave(); void flushNotes(); });
+window.addEventListener("pagehide", () => { void saveWhenHidden(); });
 
 async function start() {
   const state = await getTaboraState();

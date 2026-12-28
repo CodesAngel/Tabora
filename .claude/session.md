@@ -104,3 +104,7 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - The dialog uses the same measures as Workspace tools (920x660, 216px sidebar, 40px nav buttons, `feature-view-in` fade). Narrow layouts mirror the `.feature-*` rules in `styles.css`.
 - Open: "Export data" and "Export backup" are near duplicates (both kept). Narrow layout not checked by hand.
 
+### Data-loss and privacy fixes (unreleased)
+- **Undo** stores a change list (`createUndoChanges` / `applyUndoChanges`), not a whole state. Fields edited after the action keep the newer value.
+- **Reader notes** save as changes against `link.annotations` (`annotationChanges`, `updateLinkAnnotations`). A hidden or closing tab hands them to `background.js` (`tabora:save-reader-work`). Open tabs do not refresh each other's notes live.
+- **Rooms** use `sharedBoardSnapshot`, the same filter as `.tabora` files.

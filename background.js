@@ -1,4 +1,4 @@
-/* global extensionApi, importScripts, normalizeUrl, getTaboraState, findDuplicateLink, ensureQuickSaveBoard, addLink, recordLinkOpened */
+/* global extensionApi, importScripts, normalizeUrl, getTaboraState, findDuplicateLink, ensureQuickSaveBoard, addLink, recordLinkOpened, updateLinkAnnotations, setLinkPdfProgress */
 
 var extensionApi = globalThis.browser ?? globalThis.chrome;
 const DEFAULT_ACTION_TITLE = "Tabora";
@@ -67,6 +67,21 @@ extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
     .catch((error) => console.error("Tabora could not record an opened link", error));
   // Acknowledge right away so the sender's promise resolves instead of reporting a closed port.
   sendResponse({ received: true });
+});
+
+async function saveReaderWork({ linkId, changes, progress }) {
+  if (changes) await updateLinkAnnotations(String(linkId), changes);
+  if (progress) await setLinkPdfProgress(String(linkId), progress.page, progress.pages, progress.zoom);
+}
+
+// A PDF tab that is closing hands its unsaved notes over, because its own storage write would be cut short.
+extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== extensionApi.runtime.id || message?.type !== "tabora:save-reader-work") return;
+  saveReaderWork(message).then(() => sendResponse({ saved: true }), (error) => {
+    console.error("Tabora could not save the notes of a closing PDF", error);
+    sendResponse({ saved: false });
+  });
+  return true;
 });
 
 extensionApi.commands.onCommand.addListener((command) => {

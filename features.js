@@ -314,9 +314,13 @@ function renderVaults() {
     form.append(password, unlock);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (unlock.disabled) return;
+      unlock.disabled = true;
       try {
         const payload = await decryptWithPassword(vault, password.value);
-        await updateTaboraState((state) => {
+        const { result: unlocked } = await updateTaboraState((state) => {
+          // A second submit, or another tab, may have unlocked it while the password was being checked.
+          if (!state.vaults.some((item) => item.id === vault.id)) return false;
           state.pages.push(payload.page);
           state.boards.push(...payload.boards);
           // Vaults made before v3.2 did not carry activity or trash.
@@ -327,13 +331,17 @@ function renderVaults() {
             .sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
           state.vaults = state.vaults.filter((item) => item.id !== vault.id);
           state.settings.activePageId = payload.page.id;
+          return true;
         });
+        if (!unlocked) return;
         setCurrentPage(payload.page.id);
         await refresh("Private page unlocked");
         await renderFeatureCenter();
       } catch {
         showToast("That password doesn't unlock this page", "warning");
         password.select();
+      } finally {
+        unlock.disabled = false;
       }
     });
     controls.append(form);
@@ -342,8 +350,9 @@ function renderVaults() {
 }
 
 async function createRoomPackage() {
-  const page = structuredClone(activePage());
-  const boards = structuredClone(appState.boards.filter((board) => board.pageId === page.id));
+  // Same rule as exported files: local paths, PDF notes and reading progress never leave this computer.
+  const page = { name: activePage().name };
+  const boards = appState.boards.filter((board) => board.pageId === activePage().id).map(sharedBoardSnapshot);
   const password = bytesToBase64(crypto.getRandomValues(new Uint8Array(18)));
   const encrypted = await encryptWithPassword({ page, boards, expiresAt: Date.now() + 86_400_000 }, password);
   const packageValue = `TABORA2.${btoa(JSON.stringify(encrypted))}`;

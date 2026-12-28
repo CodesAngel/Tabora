@@ -205,7 +205,7 @@ tabora/
 - **One state object** is stored under a single `storage.local` key and normalized on every read (`normalizeState`). Older data is upgraded automatically.
 - **All writes are serialized.** `updateTaboraState` runs each read-change-write inside a Web Lock, so the dashboard, popup and background worker never overwrite each other. Don't call it from inside another update; Web Locks are not re-entrant.
 - **Per-tab state stays in memory.** The current page and Organize mode belong to each tab; storage only remembers the last page used.
-- **Undo** keeps one snapshot of the previous state; trash keeps items for 30 days.
+- **Undo** stores what the last undoable action changed (`createUndoChanges`), so undoing it keeps newer work; trash keeps items for 30 days.
 
 ### Running the tests
 

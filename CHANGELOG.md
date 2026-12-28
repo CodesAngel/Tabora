@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Undo no longer erases newer work.** It takes back only what the last action changed. Links, notes and settings saved after it stay. An undo saved by an older version is no longer offered.
+- **Shared Rooms leave out local paths and PDF notes.** The encrypted package used to contain local file addresses, highlights, notes and reading progress. Packages shared before this fix still contain them until they are deleted.
+- **PDF notes survive closing the tab right away.** The background worker finishes the save.
+- **Ctrl+Z inside a PDF note undoes your typing** instead of deleting the note.
+- **The same PDF open in two tabs keeps the notes of both.** Each tab saves only its own changes; reload a tab to see notes from the other.
+- **Unlocking a vault twice no longer duplicates the page.**
+
 ## [3.5.1] - 2026-12-09
 ### Changed
 
