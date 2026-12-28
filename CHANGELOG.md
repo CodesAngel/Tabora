@@ -14,6 +14,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Ctrl+Z inside a PDF note undoes your typing** instead of deleting the note.
 - **The same PDF open in two tabs keeps the notes of both.** Each tab saves only its own changes; reload a tab to see notes from the other.
 - **Unlocking a vault twice no longer duplicates the page.**
+- **Typing in a PDF note no longer zooms the PDF** when you press `-`, `+`, `=` or `0`.
+- **Pressing Esc while erasing** no longer breaks drawing until you reload the PDF.
+- **Zooming a PDF out below 50%** goes to 25% instead of jumping up to 50%.
+- **Link health** no longer reports links with a `#section` as moved, keeps that part when you use a new address, and clears the old warning when the address changes.
+- **Ctrl+click (Cmd+click) opens a bookmark in a new tab** and Shift+click in a new window.
+- **Pasted links may contain commas**, in the address or in the title.
+- **The new-board box stays open** when something saves in the background, and a link you are adding keeps the focus.
+- **"Close tabs after Save All Tabs" keeps the window open** with a new tab when every tab was saved.
+- **Link titles keep up to 240 characters** instead of 60.
+- **Deleting an uploaded wallpaper asks first**, because it cannot be undone.
+- **Joining a Room keeps boards in their columns.**
 
 ## [3.5.1] - 2026-12-09
 ### Changed

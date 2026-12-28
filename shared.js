@@ -452,6 +452,12 @@ function cleanName(value, fallback) {
   return String(value || "").trim().slice(0, 60) || fallback;
 }
 
+const TABORA_MAX_LINK_TITLE = 240;
+
+function cleanLinkTitle(value, fallback) {
+  return String(value || "").trim().slice(0, TABORA_MAX_LINK_TITLE) || fallback;
+}
+
 const TABORA_MAX_PDF_PAGE = 100000;
 
 // "C:\docs\a.pdf", "\\server\share\a.pdf" and "file:///C:/docs/a.pdf" are local paths.
@@ -720,7 +726,7 @@ function sharedLinkSnapshot(link, index) {
   // Paths on this computer never leave it.
   if (!url || isLocalPdfUrl(url)) return null;
   return {
-    title: cleanName(link.title, getDomain(url)),
+    title: cleanLinkTitle(link.title, getDomain(url)),
     url,
     favIconUrl: safeFavIconUrl(link.favIconUrl),
     note: String(link.note || "").trim().slice(0, 2000),
@@ -885,7 +891,7 @@ function parseTaboraBackup(value) {
         .map((link, index) => ({
           ...link,
           id: TABORA_ID_PATTERN.test(String(link.id)) ? String(link.id) : makeId("link"),
-          title: cleanName(link.title, defaultLinkTitle(normalizeUrl(link.url))),
+          title: cleanLinkTitle(link.title, defaultLinkTitle(normalizeUrl(link.url))),
           url: normalizeUrl(link.url),
           favIconUrl: safeFavIconUrl(link.favIconUrl),
           note: String(link.note || "").trim().slice(0, 2000),
@@ -1011,7 +1017,7 @@ function createBoardInState(state, pageId, name, links = [], placement = null) {
     links: links
       .map((link) => ({
         id: link.id || makeId("link"),
-        title: cleanName(link.title, defaultLinkTitle(normalizeUrl(link.url))),
+        title: cleanLinkTitle(link.title, defaultLinkTitle(normalizeUrl(link.url))),
         url: normalizeUrl(link.url),
         favIconUrl: safeFavIconUrl(link.favIconUrl),
         note: String(link.note || "").trim().slice(0, 2000),
@@ -1143,7 +1149,7 @@ async function addLink(boardId, values) {
     if (duplicate) return { duplicate: true, ...duplicate };
     const link = {
       id: makeId("link"),
-      title: cleanName(values.title, defaultLinkTitle(url)),
+      title: cleanLinkTitle(values.title, defaultLinkTitle(url)),
       url,
       favIconUrl: safeFavIconUrl(values.favIconUrl),
       note: String(values.note || "").trim().slice(0, 2000),
@@ -1166,8 +1172,12 @@ async function updateLink(boardId, linkId, values) {
     const url = normalizeUrl(values.url);
     const duplicate = url ? findDuplicateLink(state, url, linkId) : null;
     if (duplicate) return { duplicate: true, ...duplicate };
-    if (url) link.url = url;
-    link.title = cleanName(values.title, link.title);
+    if (url && url !== link.url) {
+      link.url = url;
+      // The last check was about the old address.
+      link.health = null;
+    }
+    link.title = cleanLinkTitle(values.title, link.title);
     link.note = String(values.note || "").trim().slice(0, 2000);
     if (Object.hasOwn(values, "favIconUrl")) link.favIconUrl = safeFavIconUrl(values.favIconUrl);
     const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(Object.hasOwn(values, "pdfPage") ? values.pdfPage : link.pdf?.page, link.pdf?.pages, link.pdf?.zoom) : null;
@@ -1354,6 +1364,8 @@ async function saveCurrentWindowAsBoard(pageId, name) {
   const board = await addBoard(pageId, name || "Current Window", links);
   const latestState = await getTaboraState();
   if (latestState.settings.closeTabsAfterSaveAll && uniqueTabs.length) {
+    // Closing every tab would close the window too, so leave a new tab in it.
+    if (uniqueTabs.length === tabs.length) await taboraApi.tabs.create({ windowId: tabs[0].windowId, active: false });
     await taboraApi.tabs.remove(uniqueTabs.map((tab) => tab.id));
   }
   return { board: board.result, duplicateCount };

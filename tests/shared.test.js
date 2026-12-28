@@ -35,7 +35,7 @@ const navigator = {
 
 const context = vm.createContext({ chrome, navigator, console, structuredClone, URL, setTimeout, clearTimeout });
 const source = `${fs.readFileSync("shared.js", "utf8")}
-globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, annotationChanges, updateLinkAnnotations, moveLink, deletePage, setSetting };`;
+globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, annotationChanges, updateLinkAnnotations, moveLink, deletePage, setSetting, saveCurrentWindowAsBoard };`;
 vm.runInContext(source, context);
 
 (async () => {
@@ -350,6 +350,32 @@ vm.runInContext(source, context);
   await api.addLink(pdfBoard.id, { url: "https://example.com/public" });
   const sharedBoard = (await api.getTaboraState()).boards.find((board) => board.id === pdfBoard.id);
   assert.ok(!JSON.stringify(api.createTaboraBoardPackage(sharedBoard)).includes("file:"));
+
+  // Titles keep 240 characters; a new address clears the old health check.
+  const longTitle = (await api.addLink(pdfBoard.id, { url: "https://long-title.com", title: "x".repeat(300) })).result;
+  assert.equal(longTitle.title.length, 240);
+  const longTitleNow = async () => (await api.getTaboraState()).boards.flatMap((board) => board.links).find((link) => link.id === longTitle.id);
+  storage.taboraV2.boards.flatMap((board) => board.links).find((link) => link.id === longTitle.id).health = { status: "redirected", checkedAt: Date.now() };
+  await api.updateLink(pdfBoard.id, longTitle.id, { title: "Same address", url: "https://long-title.com" });
+  assert.equal((await longTitleNow()).health.status, "redirected");
+  await api.updateLink(pdfBoard.id, longTitle.id, { title: "New address", url: "https://long-title.org" });
+  assert.equal((await longTitleNow()).health, null);
+
+  // Closing saved tabs never empties the window.
+  const tabCalls = [];
+  chrome.tabs = {
+    query: async () => [{ id: 1, windowId: 7, url: "https://tab-one.com", title: "One" }, { id: 2, windowId: 7, url: "https://tab-two.com", title: "Two" }],
+    create: async (options) => { tabCalls.push(["create", options.windowId, options.active]); },
+    remove: async (ids) => { tabCalls.push(["remove", ...ids]); }
+  };
+  await api.setSetting("closeTabsAfterSaveAll", true);
+  await api.saveCurrentWindowAsBoard("home", "Window");
+  assert.deepEqual(tabCalls, [["create", 7, false], ["remove", 1, 2]]);
+  tabCalls.length = 0;
+  chrome.tabs.query = async () => [{ id: 3, windowId: 7, url: "https://tab-three.com", title: "Three" }, { id: 4, windowId: 7, url: "chrome://settings" }];
+  await api.saveCurrentWindowAsBoard("home", "Window");
+  assert.deepEqual(tabCalls, [["remove", 3]]);
+  await api.setSetting("closeTabsAfterSaveAll", false);
 
   // Undo takes back one action and keeps everything saved after it.
   const plain = (value) => JSON.parse(JSON.stringify(value));
