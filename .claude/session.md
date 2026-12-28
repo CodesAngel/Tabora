@@ -7,8 +7,8 @@ Last updated: 2026-12-28
 **State:** 3.8.0 is on `main`, not published yet: the rotate button in the PDF reader, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. 3.7.0 (tags, boards that fill themselves) is the last published release. Nothing is half-built.
 
 **Next, in this order:**
-1. [ ] The user publishes tag `v3.8.0` with `Tabora-v3.8.0.zip` from their PC (cloud sessions cannot). They prefer a zip made there with `git archive`, not a download. Check the release afterwards.
-2. [ ] Upload 3.8.0 to the Chrome Web Store (only the user can); it can replace 3.6.0 and 3.7.0 if those were never uploaded. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
+1. [ ] **The 3.8.0 release is on hold** (the user's choice, 2026-12-28: too little new in it). Do not tag or publish it. Add the next features to the 3.8.0 section of the changelog, and update its date, the store texts and the zip when the user asks for the release. They prefer a zip made on their PC with `git archive`; cloud sessions cannot publish.
+2. [ ] Chrome Web Store (only the user can upload): the published 3.7.0 can go up now, or wait for 3.8.0. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
 3. [ ] Update the user's PC copy (`D:\Projects\Tabora`): its local `main` was still at 3.5.1, with an unpushed commit `917b648` and unsaved `.gitignore` lines. Look at both before pulling.
 4. [ ] The user runs Link health once on their own bookmarks.
 5. [ ] Next feature: the user picks from the list below.
