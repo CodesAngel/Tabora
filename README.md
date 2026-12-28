@@ -162,6 +162,7 @@ Tabora has no account, no server and no analytics.
 | `clipboardWrite` | Copy links, boards, pages and room codes when you ask. |
 | `favicon` | Show site icons from the browser's own icon cache (Chromium browsers), without contacting the site. |
 | `search` | Hand a search to your default search engine when you choose "Search the web". |
+| `downloads` *(optional)* | Save automatic backup files to your Downloads folder and remove the oldest ones Tabora made. Requested only when you turn them on. |
 | `bookmarks` *(optional)* | Import browser bookmarks, requested only when you choose to. |
 | `http://*/*`, `https://*/*` *(optional)* | Fetch link details and check link health, requested only when first needed. |
 | `file:///*` *(optional)* | Let the PDF reader read a PDF you saved from your computer. Requested the first time you open one. |
@@ -171,7 +172,7 @@ Tabora has no account, no server and no analytics.
 
 | Format | What it holds | How to use it |
 |---|---|---|
-| Backup (`.json`) | Your entire workspace: pages, boards, trash and preferences | **Settings → Data and backup → Export backup**; restore from **Import → Upload a file**. |
+| Backup (`.json`) | Your entire workspace: pages, boards, trash and preferences | **Settings → Data and backup → Back up now**, or automatically every day, week or month (optional password); restore from **Import → Upload a file**. |
 | `.tabora` file | One board or one page | Board or page menu → **Export**; anyone with Tabora can import it. |
 | Room code | One page, encrypted, valid for 24 hours | **Workspace tools → Rooms**; send the code and the password separately. |
 
@@ -200,6 +201,7 @@ tabora/
 ├── tags.js             Tags, and boards that fill themselves
 ├── features.js         Workspace tools: overview, recent activity, link health, Smart Organize,
 │                       moods, vaults, rooms
+├── backup.js           Automatic backup files and their password
 ├── palette.js          The command palette (Ctrl+K)
 ├── popup.html/js       The toolbar popup
 ├── reader.html/js/css  The PDF reader that remembers your page
@@ -262,7 +264,6 @@ Ideas being explored for upcoming releases:
 - A **session timeline** with automatic snapshots of closed windows
 - **List, Tiles or Queue views** for each board
 - A **theme studio** with accent colors picked automatically from the wallpaper
-- Scheduled, encrypted **backup files**
 
 ## Contributing
 

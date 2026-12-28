@@ -116,6 +116,20 @@ async function waitForTargets() {
   assert.equal(manifest.manifest_version, 3);
   assert.ok(!manifest.permissions.includes("alarms"));
   assert.equal(manifest.host_permissions, undefined);
+  assert.ok(!manifest.permissions.includes("downloads") && manifest.optional_permissions.includes("downloads"), "saving files stays optional");
+  // A backup with a password: nothing readable in it, and only the password opens it. (Saving needs a permission a person has to allow.)
+  const lockedBackup = await client.evaluate(`(async () => {
+    await setBackupPassword("correct horse");
+    const text = await backupFileText(true);
+    const value = JSON.parse(text);
+    const wrong = await decryptWithPassword(value, "wrong horse").then(() => "opened", () => "refused");
+    const opened = parseTaboraBackup(await decryptWithPassword(value, "correct horse"));
+    await removeBackupPassword();
+    const withoutKey = await backupFileText(true).then(() => "written", (error) => error.code);
+    const config = await getBackupConfig();
+    return { recognised: isProtectedBackup(value), readable: /"pages"|"boards"/.test(text), wrong, pages: opened.pages.length > 0, withoutKey, on: config.on, locked: config.protected };
+  })()`);
+  assert.deepEqual(lockedBackup, { recognised: true, readable: false, wrong: "refused", pages: true, withoutKey: "password", on: false, locked: false });
   assert.deepEqual(manifest.optional_host_permissions, ["http://*/*", "https://*/*", "file:///*"]);
 
   // Local PDFs: saved from a path through the real dialog, and opened at the saved page.

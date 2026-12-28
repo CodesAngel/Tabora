@@ -814,6 +814,15 @@ body.light-theme .pdf-progress { background: rgba(0, 0, 0, 0.12); }
 .settings-group legend + .setting-row, .settings-group legend + .setting-select-row { border-top: 0; }
 .restore-point-list .setting-select-row:first-child, .settings-group legend + .restore-point-list:empty ~ .setting-select-row { border-top: 0; }
 .restore-point-more { justify-self: start; padding: 6px 0 12px; border: 0; background: transparent; color: var(--green); font-size: var(--text-xs); font-weight: 700; }
+.backup-status { display: flex; margin: 0; padding: 12px 0; align-items: baseline; gap: 9px; border-top: 1px solid var(--line); color: var(--text); font-size: var(--text-sm); }
+.backup-status i { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; background: var(--green); }
+.backup-status.is-problem i { background: var(--danger); }
+.backup-status small { color: var(--muted); font-size: var(--text-xs); }
+.backup-repeat { display: grid; gap: 10px; }
+.backup-file-name { margin: 0; overflow-wrap: anywhere; color: var(--muted); font-size: var(--text-sm); }
+.backup-error { margin: 0; color: var(--danger); font-size: var(--text-sm); font-weight: 700; }
+.backup-warning { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--amber) 10%, transparent); color: var(--text); font-size: var(--text-sm); line-height: 1.45; }
+.backup-remove { margin-right: auto; }
 .setting-row > span, .setting-select-row > span { display: grid; gap: 5px; }
 .setting-row strong, .setting-select-row strong { font-size: var(--text-base); }
 .setting-row small, .setting-select-row small { color: var(--muted); font-size: var(--text-xs); font-weight: 400; }

@@ -1907,6 +1907,7 @@ function openSettings(view = "") {
   renderSettings();
   showAllRestorePoints = false;
   void renderRestorePoints();
+  void renderBackupSettings();
   if (view) document.querySelector(`[data-settings-view="${view}"]`)?.click();
   nodes.settingsDialog.showModal();
 }
@@ -2464,7 +2465,7 @@ document.querySelector("#importFile").addEventListener("change", async (event) =
   }
   if (/\.json$/i.test(file.name)) {
     event.target.value = "";
-    await importBackupFile(text);
+    await importBackupFile(text, file.name);
     return;
   }
   let links = [];
@@ -2476,10 +2477,15 @@ document.querySelector("#importFile").addEventListener("change", async (event) =
   event.target.value = "";
 });
 
-async function importBackupFile(text) {
+async function importBackupFile(text, fileName) {
   let backup;
   try {
-    backup = parseTaboraBackup(JSON.parse(text));
+    let value = JSON.parse(text);
+    if (isProtectedBackup(value)) {
+      value = await unlockBackup(value, fileName);
+      if (!value) return;
+    }
+    backup = parseTaboraBackup(value);
   } catch (error) {
     console.error("Could not read Tabora backup", error);
     showToast("This is not a valid Tabora backup file", "warning");
@@ -2760,7 +2766,7 @@ function exportTaboraData() {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `tabora-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  anchor.download = backupFileName();
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast("Tabora backup exported");
@@ -2799,8 +2805,6 @@ function exportPagePackage(page) {
   showToast("Page exported as a Tabora file");
 }
 
-document.querySelector("#exportTaboraData").addEventListener("click", exportTaboraData);
-document.querySelector("#supportExport").addEventListener("click", exportTaboraData);
 document.querySelector("#resetPreferences").addEventListener("click", async () => {
   const confirmed = await requestDeleteConfirmation({
     title: "Reset preferences?",

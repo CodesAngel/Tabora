@@ -274,15 +274,21 @@
             <h2>Data and backup</h2>
             <p class="settings-lead">No account is needed. Pages, boards, links and preferences stay in this browser profile.</p>
             <fieldset class="settings-group">
+              <legend>Backup files</legend>
+              <label class="setting-row"><span><strong>Automatic backup files</strong><small>Save a copy to your Downloads folder, so your bookmarks survive a lost browser profile.</small></span><input id="autoBackupOn" type="checkbox"><i></i></label>
+              <div id="autoBackupOptions" hidden>
+                <p id="autoBackupStatus" class="backup-status" role="status"><i aria-hidden="true"></i><span id="autoBackupStatusText"></span></p>
+                <label class="setting-select-row"><span><strong>How often</strong><small>Made when you open a new tab and one is due.</small></span><select id="autoBackupEvery"><option value="1">Every day</option><option value="7">Every week</option><option value="30">Every month</option></select></label>
+                <label class="setting-select-row"><span><strong>Keep</strong><small>Older files are removed. Only files Tabora made itself.</small></span><select id="autoBackupKeep"><option value="5">The newest 5</option><option value="10">The newest 10</option><option value="0">All of them</option></select></label>
+                <div class="setting-select-row"><span><strong>Password</strong><small id="autoBackupPasswordText"></small></span><button id="autoBackupPassword" class="secondary-button" type="button">Set password</button></div>
+              </div>
+              <div class="setting-select-row"><span><strong>Back up now</strong><small>Everything except uploaded wallpapers, as one file you can restore or move to another browser.</small></span><button id="backupNow" class="secondary-button" type="button">Back up</button></div>
+            </fieldset>
+            <fieldset class="settings-group">
               <legend>Restore points</legend>
               <div id="restorePointList" class="restore-point-list"></div>
               <button id="showAllRestorePoints" class="restore-point-more" type="button" hidden>Show all</button>
               <div class="setting-select-row"><span><strong>Create one now</strong><small>Tabora also makes one each day and before big changes. The last 10 are kept.</small></span><button id="createRestorePoint" class="secondary-button" type="button">Create</button></div>
-            </fieldset>
-            <fieldset class="settings-group">
-              <legend>Backup</legend>
-              <div class="setting-select-row"><span><strong>Export Tabora data</strong><small>Save everything as a file you can keep or import into another browser profile.</small></span><button id="exportTaboraData" class="secondary-button" type="button">Export data</button></div>
-              <div class="setting-select-row"><span><strong>Export backup</strong><small>A JSON copy for troubleshooting or a restore.</small></span><button id="supportExport" class="secondary-button" type="button">Export backup</button></div>
             </fieldset>
             <fieldset class="settings-group settings-danger">
               <legend>Reset</legend>
@@ -291,6 +297,18 @@
           </section>
         </div>
       </div>
+    </dialog>
+
+    <dialog id="backupPasswordDialog" class="app-dialog" aria-labelledby="backupPasswordTitle">
+      <form id="backupPasswordForm">
+        <header class="dialog-header"><div><span id="backupPasswordEyebrow" class="eyebrow"></span><h2 id="backupPasswordTitle">Backup password</h2></div><button class="dialog-close" type="button" data-close-dialog="backupPasswordDialog" aria-label="Close">&times;</button></header>
+        <p id="backupPasswordFile" class="backup-file-name" hidden></p>
+        <label for="backupPassword">Password</label><input id="backupPassword" class="dark-input" type="password" maxlength="200" required>
+        <div id="backupPasswordRepeatField" class="backup-repeat"><label for="backupPasswordRepeat">Type it again</label><input id="backupPasswordRepeat" class="dark-input" type="password" maxlength="200" autocomplete="new-password"></div>
+        <p id="backupPasswordError" class="backup-error" role="alert" hidden></p>
+        <p id="backupPasswordWarning" class="backup-warning"><strong>Write it down somewhere safe.</strong> Without it nobody can open these files, and Tabora cannot recover it. Files you already have keep the password they were made with.</p>
+        <footer class="dialog-footer"><button id="backupPasswordRemove" class="secondary-button backup-remove" type="button">Remove password</button><button class="secondary-button" type="button" data-close-dialog="backupPasswordDialog">Cancel</button><button id="backupPasswordSubmit" class="accent-button" type="submit"></button></footer>
+      </form>
     </dialog>
 
     <dialog id="featureDialog" class="settings-dialog feature-dialog" aria-labelledby="featureDialogTitle">
@@ -420,6 +438,7 @@
     <script src="tags.js"></script>
     <script src="dashboard.js"></script>
     <script src="features.js"></script>
+    <script src="backup.js"></script>
     <script src="palette.js"></script>
   </body>
 </html>

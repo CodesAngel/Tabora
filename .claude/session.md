@@ -6,6 +6,8 @@ Last updated: 2026-12-28
 
 **State:** 3.8.0 is on `main`, tagged `v3.8.0` and published on GitHub with its zip (checked: same 179 files as commit `3181ff9`, notes match, and the smoke test passes on it). It holds always-visible buttons with a link menu (`alwaysShowButtons`), "Download a copy with your notes" (`reader-copy.js`), the rotate button, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. Nothing is half-built.
 
+**Unreleased:** automatic backup files (`backup.js`, approved mockup, 2026-12-28) are built on `claude/dreamy-noether-jisit9`, not merged: the user should try them first. A release zip must include `backup.js`, and the Store needs the text for the new optional `downloads` permission (in `CHROMEWEBSTORE.md`). Store picture 5 (Data and backup) has to be taken again.
+
 **Next, in this order:**
 1. [ ] Ask the user whether a downloaded PDF copy opens well in Adobe Acrobat, comment included (not tested).
 2. [ ] Chrome Web Store (only the user can upload): upload 3.8.0; it can replace 3.6.0 and 3.7.0 if those were never uploaded. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
@@ -22,7 +24,7 @@ Last updated: 2026-12-28
 1. ~~Tags and smart filters~~: built, see above.
 2. ~~Visible buttons~~: built, see above.
 3. ~~Download a PDF with your notes in it~~: built, see above.
-4. **Automatic backup files:** on a schedule, with an optional password.
+4. ~~Automatic backup files~~: built, see above.
 5. **Session timeline:** reopen windows closed earlier.
 6. **Quick capture:** save a piece of text with its link, and reminders.
 7. **Link peek:** preview a page inside Tabora. Many sites block this.
@@ -103,7 +105,7 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - [ ] 05 Library insights
 - [ ] 06 Theme studio
 - [ ] 07 Quick capture with highlights and reminders
-- [ ] 08 Backup, restore points and export: restore points are built (`TABORA_RESTORE_*` in `shared.js`), in 3.6.0. Locking a page must call `removeLockedPageFromRestorePoints`, or older points keep it in plain text. Scheduled or encrypted backup files are not built.
+- [ ] 08 Backup, restore points and export: restore points are built (`TABORA_RESTORE_*` in `shared.js`), in 3.6.0. Locking a page must call `removeLockedPageFromRestorePoints`, or older points keep it in plain text. Scheduled and encrypted backup files: `backup.js`.
 
 ### Done after 3.2.0 (commit `6082f2f`, released in 3.3.0)
 - `link.createdAt` set on every new link; older links get it from the timestamp inside their id (`timestampFromId`). Popup says "On Home · saved 3 days ago" (`formatRelativeTime`).

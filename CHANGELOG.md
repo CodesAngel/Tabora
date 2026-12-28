@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Automatic backup files.** *Settings → Data and backup* can save a copy of everything to *Downloads / Tabora backups* every day, week or month, when you open a new tab. You choose how many to keep, and can lock the files with a password. Restore one from *Import → Upload a file*; a locked file asks for its password. It is off until you turn it on, and your browser then asks once whether Tabora may manage downloads. Uploaded wallpapers are not included. In Firefox the files are numbered instead of dated, and the newest replaces the oldest.
+
+### Changed
+
+- *Export data* and *Export backup*, which did the same thing, are now one button: *Back up now*.
+
 ## [3.8.0] - 2026-12-28
 
 ### Added

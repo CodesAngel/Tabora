@@ -20,7 +20,7 @@ Create pages for different areas of your life, arrange links into customizable b
 
 Add tags to any bookmark and find them from every page. Boards can also fill themselves, for example with unread PDFs, links you have not opened in 3 months, or everything with one tag. A menu on every link opens it in a new tab, edits it, adds tags, copies it, or moves it to another board.
 
-Press Ctrl+K to run any action, open a bookmark or jump to a board by typing its name. Restore points, made daily and before big changes, let you go back to an earlier copy of your boards.
+Press Ctrl+K to run any action, open a bookmark or jump to a board by typing its name. Restore points, made daily and before big changes, let you go back to an earlier copy of your boards. Automatic backup files, with an optional password, keep a copy on your computer.
 
 Read saved PDFs in a built-in reader that remembers your page and keeps your highlights, notes and drawings in your browser. Turn pages that were scanned sideways, one at a time or all at once. Download a copy of a PDF with your highlights, drawings and notes in it.
 
@@ -74,6 +74,7 @@ English
 | `clipboardWrite` | permissions | Copies a link, board, page, or encrypted temporary room package when the user chooses a share or copy action. |
 | `favicon` | permissions | Shows the icon of each saved site from the browser's local icon cache, so boards are recognizable without network requests or site access. |
 | `search` | permissions | Sends the text typed in Tabora's search box to the user's default search engine, only when the user chooses "Search the web" or presses Shift+Enter. |
+| `downloads` | optional_permissions | Saves automatic backup files of the user's own workspace to the Downloads folder on the schedule the user chooses, and removes the oldest backup files Tabora made itself. Requested only when the user turns on automatic backup files, and given back when they turn them off. No other downloads are read or changed. |
 | `bookmarks` | optional_permissions | Imports browser bookmarks only after the user selects Browser bookmarks and approves access. |
 | `file:///*` | optional_host_permissions | Lets the PDF reader read a PDF the user saved from their computer, only after the user allows it the first time they open one. The file is read in the browser, never uploaded; only the reading position, zoom, and the user's own highlights, notes and drawings are stored, locally. |
 | `http://*/*`, `https://*/*` | optional_host_permissions | Checks saved links and fetches title, description, and favicon metadata during user-initiated link saves or imports only after the user allows one-time optional site access in Chrome. It also lets the PDF reader download an online PDF the user saved, one website at a time, when the user allows that website. The file is not stored; only the reading position, zoom, and the user's own highlights, notes and drawings are, locally. |

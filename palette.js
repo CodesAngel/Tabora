@@ -57,7 +57,8 @@ const PALETTE_ACTIONS = [
   { title: "Open Trash", icon: "trash", words: "deleted restore recover bin", run: clickTool("#trashTool") },
   { title: "Restore points", detail: "go back to an earlier copy", icon: "clock", words: "backup history recover revert snapshot", run: () => openSettings("data") },
   { title: "Create a restore point", icon: "clock", words: "backup save snapshot", run: () => createManualRestorePoint() },
-  { title: "Export Tabora data", icon: "export", words: "backup download save file", run: () => exportTaboraData() },
+  { title: "Back up now", detail: "saves a file", icon: "export", words: "backup export data download save file", run: () => backUpNow() },
+  { title: "Automatic backup files", icon: "clock", words: "schedule password settings", run: () => openSettings("data") },
   { title: "Settings", icon: "settings", words: "preferences options", run: () => openSettings() },
   { title: "PDF reader settings", icon: "settings", words: "preferences options", run: () => openSettings("reader") },
   { title: "Keyboard shortcuts", icon: "keyboard", words: "help keys", key: "?", run: () => openShortcuts() }
