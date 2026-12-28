@@ -4,11 +4,11 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** 3.8.0 is ready to publish (version, changelog, store texts, new store pictures 1, 3 and 4, tested zip): always-visible buttons with a link menu (`alwaysShowButtons`), "Download a copy with your notes" (`reader-copy.js`), the rotate button, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. 3.7.0 (tags, boards that fill themselves) is the last published release. Nothing is half-built.
+**State:** 3.8.0 is on `main`, tagged `v3.8.0` and published on GitHub with its zip (checked: same 179 files as commit `3181ff9`, notes match, and the smoke test passes on it). It holds always-visible buttons with a link menu (`alwaysShowButtons`), "Download a copy with your notes" (`reader-copy.js`), the rotate button, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. Nothing is half-built.
 
 **Next, in this order:**
-1. [ ] The user publishes tag `v3.8.0` with a zip made on their PC with `git archive` (cloud sessions cannot). The zip must include `reader-copy.js` and `tags.js`: 179 files. Check the release afterwards. Not tested in Adobe Acrobat: ask the user to open one PDF copy there.
-2. [ ] Chrome Web Store (only the user can upload): upload 3.8.0 once it is published. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
+1. [ ] Ask the user whether a downloaded PDF copy opens well in Adobe Acrobat, comment included (not tested).
+2. [ ] Chrome Web Store (only the user can upload): upload 3.8.0; it can replace 3.6.0 and 3.7.0 if those were never uploaded. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
 3. [ ] Update the user's PC copy (`D:\Projects\Tabora`): its local `main` was still at 3.5.1, with an unpushed commit `917b648` and unsaved `.gitignore` lines. Look at both before pulling.
 4. [ ] The user runs Link health once on their own bookmarks.
 5. [ ] Next feature: the user picks from the list below.
