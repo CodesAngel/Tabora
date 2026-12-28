@@ -222,7 +222,9 @@ function renderBoards() {
   nodes.boardGrid.querySelector(".search-empty")?.remove();
   nodes.boardGrid.querySelector(".add-board-tile")?.remove();
   nodes.boardGrid.querySelector(".organize-drop-indicator")?.remove();
-  nodes.boardGrid.querySelector(".inline-board-form")?.remove();
+  // A save in the background also renders; keep a board name you are typing until you leave the page.
+  const boardForm = nodes.boardGrid.querySelector(".inline-board-form");
+  if (boardForm && (organizeMode || boardForm.dataset.pageId !== activePage().id)) boardForm.remove();
   const columns = Array.from({ length: TABORA_BOARD_COLUMNS }, (_, columnIndex) => {
     let column = nodes.boardGrid.querySelector(`[data-board-column="${columnIndex}"]`);
     if (!column) {
@@ -246,7 +248,9 @@ function renderBoards() {
         boardCardCache.set(board.id, { card, signature });
         return card;
       });
-    columns[columnIndex].replaceChildren(...cards);
+    // Putting back the same cards would take the focus from a link you are typing in one of them.
+    const shown = columns[columnIndex].children;
+    if (shown.length !== cards.length || cards.some((card, index) => card !== shown[index])) columns[columnIndex].replaceChildren(...cards);
   }
   nodes.boardGrid.append(createAddBoardTile());
 
@@ -1007,7 +1011,8 @@ function recordLinkOpenedInBackground(boardId, linkId) {
     .catch((error) => console.error("Could not record an opened link", error));
 }
 
-async function openSingleLink(link) {
+// Ctrl/Cmd+click opens a new tab and Shift+click a new window, like any other link.
+async function openSingleLink(link, event = null) {
   const incognito = appState.settings.incognitoMode;
   try {
     const board = appState.boards.find((item) => item.links.some((candidate) => candidate.id === link.id));
@@ -1015,6 +1020,10 @@ async function openSingleLink(link) {
     const url = linkOpenUrl(link, appState.settings.openPdfsInReader !== false && !incognito) || link.url;
     if (incognito) {
       await extensionApi.windows.create({ url, incognito: true, focused: true });
+    } else if (event?.ctrlKey || event?.metaKey) {
+      await extensionApi.tabs.create({ url, active: event.shiftKey });
+    } else if (event?.shiftKey) {
+      await extensionApi.windows.create({ url, focused: true });
     } else if (appState.settings.openLinksInNewTab) {
       await extensionApi.tabs.create({ url, active: true });
     } else {
@@ -1191,6 +1200,7 @@ function openInlineBoardEditor(tile) {
   document.querySelector(".inline-board-form")?.remove();
   const form = document.createElement("form");
   form.className = "inline-board-form";
+  form.dataset.pageId = activePage().id;
   form.style.left = tile.style.left;
   form.style.top = tile.style.top;
   form.style.width = tile.style.width;
@@ -1204,6 +1214,7 @@ function openInlineBoardEditor(tile) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!input.value.trim()) return;
+    form.remove();
     await addBoard(activePage().id, input.value, [], boardInsertionPlacement);
     boardInsertionPlacement = { ...boardInsertionPlacement, order: boardInsertionPlacement.order + 1 };
     await refresh("Board created");
@@ -1246,7 +1257,7 @@ nodes.boardGrid.addEventListener("click", async (event) => {
     event.preventDefault();
     const board = appState.boards.find((item) => item.id === linkAnchor.dataset.boardId);
     const link = board?.links.find((item) => item.id === linkAnchor.dataset.openLink);
-    if (link) await openSingleLink(link);
+    if (link) await openSingleLink(link, event);
   }
   if (shareLinkButton) {
     const board = appState.boards.find((item) => item.id === shareLinkButton.dataset.boardId);
@@ -1599,7 +1610,7 @@ nodes.searchResultsList.addEventListener("click", async (event) => {
   const link = board?.links.find((item) => item.id === anchor.dataset.searchOpenLink);
   if (!link) return;
   closeSearch();
-  await openSingleLink(link);
+  await openSingleLink(link, event);
 });
 
 document.querySelector("#incognitoTool").addEventListener("click", async () => {
@@ -1944,12 +1955,25 @@ insertionSurface.addEventListener("pointerleave", () => {
 });
 
 function parseTextLinks(text) {
-  return String(text || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
-    const separator = line.includes("|") ? "|" : line.includes(",") ? "," : null;
-    if (!separator) return { title: "", url: line };
-    const [title, ...urlParts] = line.split(separator);
-    return { title: title.trim().replace(/^['\"]|['\"]$/g, ""), url: urlParts.join(separator).trim().replace(/^['\"]|['\"]$/g, "") };
-  }).filter((link) => normalizeUrl(link.url));
+  return String(text || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map(parseTextLink).filter((link) => normalizeUrl(link.url));
+}
+
+// "address", "title | address" or "title, address". Both parts may contain commas or bars themselves,
+// so the address starts at the first separator that is followed by a real one.
+function parseTextLink(line) {
+  const unquote = (value) => value.trim().replace(/^['"]|['"]$/g, "");
+  if (!/[|,]/.test(line)) return { title: "", url: line };
+  const isAddress = (value) => {
+    const host = value.replace(/^https?:\/\//i, "").split(/[/?#]/)[0];
+    return looksLikeLocalPath(value) || (!/[|,]/.test(host) && Boolean(normalizeUrl(value)));
+  };
+  const whole = unquote(line);
+  if (isAddress(whole) && (!/\s/.test(whole) || looksLikeLocalPath(whole))) return { title: "", url: whole };
+  for (const { index } of line.matchAll(/[|,]/g)) {
+    const url = unquote(line.slice(index + 1));
+    if (isAddress(url) && (!/\s/.test(url) || /^https?:/i.test(url) || looksLikeLocalPath(url))) return { title: unquote(line.slice(0, index)), url };
+  }
+  return { title: "", url: "" };
 }
 
 function selectedPendingImportGroups() {
@@ -2625,6 +2649,15 @@ document.querySelector("#yourWallpaperGrid").addEventListener("click", async (ev
   const selectButton = event.target.closest("[data-wallpaper]");
   if (deleteButton) {
     const id = deleteButton.dataset.deleteWallpaper;
+    const name = deleteButton.closest(".custom-wallpaper-card").querySelector(".custom-wallpaper-name")?.textContent || "this wallpaper";
+    const confirmed = await requestDeleteConfirmation({
+      title: `Delete "${name}" forever?`,
+      prompt: "This uploaded wallpaper will be removed for good. Backups do not include it.",
+      caution: "You can't undo this.",
+      tone: "danger",
+      submitLabel: "Delete forever"
+    });
+    if (!confirmed) return;
     await deleteCustomWallpaper(id);
     if (appState.settings.wallpaper === id) await setSetting("wallpaper", "none");
     await refresh("Wallpaper removed");
@@ -2737,11 +2770,11 @@ nodes.recentStripList.addEventListener("click", async (event) => {
   event.preventDefault();
   const board = appState.boards.find((item) => item.id === chip.dataset.boardId);
   const link = board?.links.find((item) => item.id === chip.dataset.recentLink);
-  if (link) await openSingleLink(link);
+  if (link) await openSingleLink(link, event);
 });
 document.addEventListener("click", (event) => {
   if (!event.target.closest("#contextMenu") && !event.target.closest("[data-board-menu]") && !event.target.closest("[data-page-options]")) hideContextMenu();
-  if (!event.target.closest("#appearancePanel") && !event.target.closest("#wallpaperTool")) closeAppearancePanel();
+  if (!event.target.closest("#appearancePanel, #wallpaperTool, #deleteConfirmDialog")) closeAppearancePanel();
   if (!event.target.closest("#searchPanel") && !event.target.closest("#searchTool") && !event.target.closest("#headerSearch")) closeSearch();
 });
 async function switchToPageNumber(number) {

@@ -100,7 +100,7 @@
     <dialog id="linkDialog" class="app-dialog" aria-labelledby="linkDialogTitle">
       <form id="linkForm">
         <header class="dialog-header"><div><span class="eyebrow">Bookmark</span><h2 id="linkDialogTitle">Add link</h2></div><button class="dialog-close" type="button" data-close-dialog="linkDialog" aria-label="Close">&times;</button></header>
-        <label for="linkTitle">Title</label><input id="linkTitle" class="dark-input" placeholder="Project documentation" maxlength="60">
+        <label for="linkTitle">Title</label><input id="linkTitle" class="dark-input" placeholder="Project documentation" maxlength="240">
         <label for="linkUrl">URL</label>
         <div class="link-url-actions"><input id="linkUrl" class="dark-input" type="text" placeholder="https://example.com" aria-describedby="linkFetchStatus" required><button id="fetchLinkDetails" class="secondary-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5.3"></path><path d="M20 4v7h-7"></path></svg>Fetch details</button></div>
         <p id="linkFetchStatus" class="link-fetch-status" aria-live="polite" hidden></p>

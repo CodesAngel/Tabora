@@ -121,6 +121,17 @@ function renderRecentActivity() {
   }
 }
 
+// The browser reports the final address without its #section, so compare and keep that part separately.
+function checkedAddress(savedUrl, responseUrl) {
+  const saved = new URL(savedUrl);
+  const final = new URL(responseUrl);
+  const hash = saved.hash;
+  saved.hash = "";
+  const redirected = final.href !== saved.href;
+  if (!final.hash) final.hash = hash;
+  return { redirected, finalUrl: final.href };
+}
+
 async function checkAllLinks() {
   // Files on this computer cannot be checked over the network.
   const links = appState.boards.flatMap((board) => board.links.filter((link) => !isLocalPdfUrl(link.url)).map((link) => ({ board, link })));
@@ -134,7 +145,8 @@ async function checkAllLinks() {
       const request = { redirect: "follow", cache: "no-store", credentials: "omit", signal: controller.signal };
       let response = await fetch(entry.link.url, { ...request, method: "HEAD" });
       if (response.status === 405) response = await fetch(entry.link.url, { ...request, method: "GET" });
-      return { ...entry, health: { status: !response.ok ? "broken" : response.url !== entry.link.url ? "redirected" : "ok", code: response.status, finalUrl: response.url, checkedAt: Date.now() } };
+      const { redirected, finalUrl } = checkedAddress(entry.link.url, response.url);
+      return { ...entry, health: { status: !response.ok ? "broken" : redirected ? "redirected" : "ok", code: response.status, finalUrl, checkedAt: Date.now() } };
     } catch {
       return { ...entry, health: { status: "broken", code: 0, finalUrl: entry.link.url, checkedAt: Date.now() } };
     } finally {
@@ -169,7 +181,12 @@ async function checkAllLinks() {
     if (result.health.status === "redirected") actions.push({
       label: "Use new address",
       run: async () => {
-        await updateLink(result.board.id, result.link.id, { ...result.link, url: result.health.finalUrl });
+        const { result: updated } = await updateLink(result.board.id, result.link.id, { ...result.link, url: result.health.finalUrl });
+        if (updated?.duplicate) {
+          showToast(`Already saved in ${updated.page?.name || "Home"} / ${updated.board.name}`, "warning");
+          return;
+        }
+        row.remove();
         await refresh("Bookmark address updated");
         await renderFeatureCenter();
       }
@@ -383,11 +400,14 @@ async function joinRoomPackage() {
     const { result: roomPageId } = await updateTaboraState((state) => {
       const pageId = makeId("page");
       state.pages.push({ id: pageId, name: cleanName(`${payload.page?.name || "Shared"} Room`, "Shared Room"), protected: false, order: state.pages.length });
-      for (const [index, board] of (Array.isArray(payload.boards) ? payload.boards : []).slice(0, 100).entries()) {
-        const column = Math.max(0, Math.min(TABORA_BOARD_COLUMNS - 1, Number(board.column) || index % TABORA_BOARD_COLUMNS));
+      const sharedBoards = (Array.isArray(payload.boards) ? payload.boards : []).slice(0, 100)
+        .sort((a, b) => (Number(a.columnOrder) || 0) - (Number(b.columnOrder) || 0));
+      for (const [index, board] of sharedBoards.entries()) {
+        const sharedColumn = Number.isInteger(board.column) ? board.column : index % TABORA_BOARD_COLUMNS;
+        const column = Math.max(0, Math.min(TABORA_BOARD_COLUMNS - 1, sharedColumn));
         const links = (Array.isArray(board.links) ? board.links : []).slice(0, TABORA_MAX_SHARED_LINKS).map((link, linkIndex) => ({
           id: makeId("link"),
-          title: cleanName(link.title, getDomain(link.url)),
+          title: cleanLinkTitle(link.title, getDomain(link.url)),
           url: normalizeUrl(link.url),
           favIconUrl: safeFavIconUrl(link.favIconUrl),
           note: String(link.note || "").slice(0, 2000),

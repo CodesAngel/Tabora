@@ -6,7 +6,7 @@
 
 const PDFJS_BASE = taboraApi.runtime.getURL("vendor/pdfjs/");
 const FILE_ORIGIN = "file:///*";
-const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5];
+const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5];
 const RENDER_MARGIN = 1600;
 const MAX_FIT_WIDTH = 1000;
 const MAX_CANVAS_PIXELS = 32_000_000;
@@ -1323,8 +1323,8 @@ nodes.pages.addEventListener("pointerdown", (event) => {
   event.preventDefault();
   try { surface.setPointerCapture(event.pointerId); } catch { /* the stroke still follows the pointer over the page */ }
   const rect = box.getBoundingClientRect();
-  drawing = { index, rect, pointerId: event.pointerId, erased: [], stroke: null, path: null };
-  if (eraser) { eraseAt(event); return; }
+  drawing = { index, rect, pointerId: event.pointerId, erasing: eraser, erased: [], stroke: null, path: null };
+  if (drawing.erasing) { eraseAt(event); return; }
   if (notes.strokes.length >= TABORA_MAX_STROKES) { drawing = null; return; }
   const [x, y] = pagePoint(event, rect);
   drawing.stroke = { id: makeId("s"), page: index + 1, color: penColor, size: PEN_SIZES[penSize], points: [x, y] };
@@ -1333,7 +1333,7 @@ nodes.pages.addEventListener("pointerdown", (event) => {
 });
 nodes.pages.addEventListener("pointermove", (event) => {
   if (!drawing || event.pointerId !== drawing.pointerId) return;
-  if (eraser) { eraseAt(event); return; }
+  if (drawing.erasing) { eraseAt(event); return; }
   const points = drawing.stroke.points;
   const [x, y] = pagePoint(event, drawing.rect);
   if (Math.hypot(x - points.at(-2), y - points.at(-1)) < 0.0015 || points.length >= 3900 * 2) return;
@@ -1342,7 +1342,8 @@ nodes.pages.addEventListener("pointermove", (event) => {
 });
 const endStroke = (event) => {
   if (!drawing || event.pointerId !== drawing.pointerId) return;
-  if (eraser) {
+  // The mode this drag started in: Esc may have left the eraser since.
+  if (drawing.erasing) {
     if (drawing.erased.length) { pushUndo({ type: "removeStrokes", items: drawing.erased }); scheduleNotesSave(); }
   } else {
     notes.strokes.push(drawing.stroke);
@@ -1591,7 +1592,7 @@ document.addEventListener("keydown", (event) => {
   else if (event.key === "0") { event.preventDefault(); fitToWidth(); }
 });
 document.addEventListener("keydown", (event) => {
-  if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === "+" || event.key === "=") zoomBy(1);
   else if (event.key === "-") zoomBy(-1);
   else if (event.key === "0") fitToWidth();
