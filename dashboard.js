@@ -163,6 +163,7 @@ async function init() {
   await applyAppearance();
   render();
   revealRequestedLink();
+  void ensureDailyRestorePoint().catch((error) => console.error("Tabora could not make today's restore point", error));
 }
 
 function activePage() {
@@ -1731,9 +1732,104 @@ function toggleAppearancePanel() {
 }
 
 document.querySelector("#wallpaperTool").addEventListener("click", toggleAppearancePanel);
+const RESTORE_REASONS = { manual: "Saved by you", import: "Before import", backup: "Before a backup restore", organize: "Before Smart organize", restore: "Before a restore" };
+const VISIBLE_RESTORE_POINTS = 3;
+let showAllRestorePoints = false;
+
+// An extra safety net, so a failure here never stops the change itself.
+async function saveRestorePointBefore(reason) {
+  try {
+    await createRestorePoint(reason);
+  } catch (error) {
+    console.error("Tabora could not save a restore point", error);
+  }
+}
+
+function restorePointTime(timestamp) {
+  const date = new Date(timestamp);
+  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const daysAgo = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(timestamp).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (daysAgo === 0) return `Today, ${time}`;
+  if (daysAgo === 1) return `Yesterday, ${time}`;
+  return `${date.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${time}`;
+}
+
+function restorePointCounts(point) {
+  return [countLabel(point.pages, "page"), countLabel(point.boards, "board"), countLabel(point.links, "link")].join(" · ");
+}
+
+async function renderRestorePoints() {
+  const points = await listRestorePoints();
+  const shown = showAllRestorePoints ? points : points.slice(0, VISIBLE_RESTORE_POINTS);
+  document.querySelector("#restorePointList").replaceChildren(...shown.map((point) => {
+    const row = document.createElement("div");
+    row.className = "setting-select-row";
+    const copy = document.createElement("span");
+    const title = document.createElement("strong");
+    const reason = RESTORE_REASONS[point.reason];
+    title.textContent = `${reason ? `${reason} · ` : ""}${restorePointTime(point.createdAt)}`;
+    const counts = document.createElement("small");
+    counts.textContent = restorePointCounts(point);
+    copy.append(title, counts);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary-button";
+    button.textContent = "Restore";
+    button.setAttribute("aria-label", `Restore ${title.textContent}`);
+    button.addEventListener("click", () => confirmRestorePoint(point));
+    row.append(copy, button);
+    return row;
+  }));
+  const more = document.querySelector("#showAllRestorePoints");
+  more.hidden = points.length <= VISIBLE_RESTORE_POINTS;
+  more.textContent = showAllRestorePoints ? "Show fewer" : `Show all ${points.length}`;
+}
+
+async function confirmRestorePoint(point) {
+  const confirmed = await requestDeleteConfirmation({
+    title: `Go back to ${restorePointTime(point.createdAt)}?`,
+    prompt: `It has ${restorePointCounts(point).replaceAll(" · ", ", ")}.`,
+    warning: "Your current pages, boards and trash will be replaced. Preferences and locked pages stay as they are.",
+    caution: "How things are now is saved as a restore point first.",
+    tone: "neutral",
+    submitLabel: "Restore"
+  });
+  if (!confirmed) return;
+  try {
+    const restored = await restoreFromPoint(point.id);
+    if (!restored) { showToast("That restore point is no longer available", "warning"); await renderRestorePoints(); return; }
+    if (organizeMode) endOrganizeSession();
+    if (!restored.state.pages.some((page) => page.id === currentPageId)) setCurrentPage(restored.state.settings.activePageId);
+    nodes.settingsDialog.close();
+    await refresh(`Restored ${countLabel(restored.boards, "board")} and ${countLabel(restored.links, "link")}`);
+  } catch (error) {
+    console.error("Tabora could not restore", error);
+    showToast("Could not restore. Nothing was changed.", "warning");
+  }
+}
+
+async function createManualRestorePoint() {
+  try {
+    const point = await createRestorePoint("manual");
+    showToast(point ? "Restore point saved" : "Nothing has changed since the last restore point");
+    await renderRestorePoints();
+  } catch (error) {
+    console.error("Tabora could not save a restore point", error);
+    showToast("Could not save a restore point", "warning");
+  }
+}
+
+document.querySelector("#createRestorePoint").addEventListener("click", createManualRestorePoint);
+document.querySelector("#showAllRestorePoints").addEventListener("click", () => {
+  showAllRestorePoints = !showAllRestorePoints;
+  void renderRestorePoints();
+});
+
 function openSettings(view = "") {
   closeAppearancePanel();
   renderSettings();
+  showAllRestorePoints = false;
+  void renderRestorePoints();
   if (view) document.querySelector(`[data-settings-view="${view}"]`)?.click();
   nodes.settingsDialog.showModal();
 }
@@ -2322,6 +2418,7 @@ async function importBackupFile(text) {
   });
   if (!confirmed) return;
   try {
+    await saveRestorePointBefore("backup");
     const { state } = await restoreTaboraBackup(backup);
     if (organizeMode) endOrganizeSession();
     setCurrentPage(state.settings.activePageId);
@@ -2347,6 +2444,7 @@ document.querySelector("#commitImport").addEventListener("click", async () => {
     button.textContent = "Importing...";
     let imported;
     try {
+      await saveRestorePointBefore("import");
       ({ result: imported } = await importTaboraPackage(pendingTaboraPackage, activePage().id));
       setCurrentPage(imported.page.id);
     } catch (error) {
@@ -2382,6 +2480,7 @@ document.querySelector("#commitImport").addEventListener("click", async () => {
     ...group,
     links: group.links.map((link) => enrichedByUrl.get(normalizeUrl(link.url)) || link)
   }));
+  await saveRestorePointBefore("import");
   const { result: imported } = await importLinkGroups(activePage().id, enrichedGroups);
   resetImportDialog();
   nodes.importDialog.close();

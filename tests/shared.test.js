@@ -15,7 +15,7 @@ const chrome = {
         return Object.fromEntries(list.filter((key) => key in storage).map((key) => [key, structuredClone(storage[key])]));
       },
       async set(values) { await pause(); Object.assign(storage, structuredClone(values)); },
-      async remove(key) { delete storage[key]; }
+      async remove(keys) { for (const key of [keys].flat()) delete storage[key]; }
     }
   }
 };
@@ -35,7 +35,7 @@ const navigator = {
 
 const context = vm.createContext({ chrome, navigator, console, structuredClone, URL, setTimeout, clearTimeout });
 const source = `${fs.readFileSync("shared.js", "utf8")}
-globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, annotationChanges, updateLinkAnnotations, moveLink, deletePage, setSetting, saveCurrentWindowAsBoard };`;
+globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, annotationChanges, updateLinkAnnotations, moveLink, deletePage, setSetting, saveCurrentWindowAsBoard, recordLinkOpened, createRestorePoint, ensureDailyRestorePoint, listRestorePoints, restoreFromPoint, removeLockedPageFromRestorePoints, updateTaboraState };`;
 vm.runInContext(source, context);
 
 (async () => {
@@ -439,6 +439,70 @@ vm.runInContext(source, context);
   // Snapshots written by older versions hold a whole state and are ignored.
   storage.taboraUndo = { label: "Old", state: api.createDefaultState() };
   assert.equal(await api.undoLastAction(), null);
+
+  // Restore points: one a day, only when something changed, and the last 10 are kept.
+  await api.saveTaboraState(api.createDefaultState());
+  assert.equal(await api.ensureDailyRestorePoint(new Date(2026, 0, 1)), null);
+  const rpBoard = (await api.addBoard("home", "First", [{ url: "https://rp-one.com" }])).result;
+  assert.equal((await Promise.all([api.ensureDailyRestorePoint(new Date(2026, 0, 1)), api.ensureDailyRestorePoint(new Date(2026, 0, 1))])).filter(Boolean).length, 1);
+  assert.equal(await api.ensureDailyRestorePoint(new Date(2026, 0, 2)), null);
+  assert.equal(await api.createRestorePoint(), null);
+  const firstPoint = (await api.listRestorePoints())[0];
+  assert.deepEqual([firstPoint.reason, firstPoint.pages, firstPoint.boards, firstPoint.links], ["daily", 1, 1, 1]);
+
+  // Going back keeps preferences, saves the current state first and can be undone.
+  await api.addLink(rpBoard.id, { url: "https://rp-two.com" });
+  await api.setSetting("theme", "light");
+  assert.equal((await api.restoreFromPoint(firstPoint.id)).links, 1);
+  assert.equal((await api.getTaboraState()).settings.theme, "light");
+  assert.equal((await api.listRestorePoints())[0].reason, "restore");
+  assert.equal((await api.listRestorePoints())[0].links, 2);
+  assert.equal(await api.undoLastAction(), "Restore");
+  assert.equal((await boardNow(rpBoard.id)).links.length, 2);
+  assert.equal(await api.restoreFromPoint("missing"), null);
+
+  // Locking a page takes it out of older points, wherever its boards and links were then.
+  const secretPage = (await api.addPage("Secret page")).result;
+  const secretBoard = (await api.addBoard("home", "Secret board", [{ url: "https://secret-link.com" }])).result;
+  await api.recordLinkOpened(secretBoard.id, secretBoard.links[0].id);
+  await api.createRestorePoint();
+  await api.updateTaboraState((state) => { state.boards.find((board) => board.id === secretBoard.id).pageId = secretPage.id; });
+  await api.createRestorePoint();
+  const lockSecret = (vaultId) => api.updateTaboraState(async (state) => {
+    const boards = state.boards.filter((board) => board.pageId === secretPage.id);
+    await api.removeLockedPageFromRestorePoints(secretPage.id, boards);
+    state.pages = state.pages.filter((page) => page.id !== secretPage.id);
+    state.boards = state.boards.filter((board) => board.pageId !== secretPage.id);
+    state.recentlyOpened = [];
+    state.vaults = [{ id: vaultId, pageId: secretPage.id, data: "encrypted" }];
+    return { page: structuredClone(secretPage), boards };
+  });
+  const { result: unlocked } = await lockSecret("vault-1");
+  const pointText = () => JSON.stringify(Object.entries(storage).filter(([key]) => key.startsWith("taboraRestore")));
+  assert.doesNotMatch(pointText(), /secret/i);
+
+  // A restore never loses a vault, and never keeps two vaults of one page.
+  await api.createRestorePoint();
+  const lockedPoint = (await api.listRestorePoints())[0];
+  const olderPoint = (await api.listRestorePoints())[1];
+  await api.restoreFromPoint(olderPoint.id);
+  assert.deepEqual(plain((await api.getTaboraState()).vaults.map((vault) => vault.id)), ["vault-1"]);
+  const unlock = () => api.updateTaboraState((state) => { state.vaults = []; state.pages.push(structuredClone(unlocked.page)); state.boards.push(...structuredClone(unlocked.boards)); });
+  await unlock();
+  // Unlocked again: going back to a point it was taken out of keeps the page.
+  await api.restoreFromPoint(olderPoint.id);
+  assert.ok((await api.getTaboraState()).pages.some((page) => page.id === secretPage.id));
+  assert.equal((await boardNow(secretBoard.id)).links.length, 1);
+  await lockSecret("vault-2");
+  await api.restoreFromPoint(lockedPoint.id);
+  assert.deepEqual(plain((await api.getTaboraState()).vaults.map((vault) => vault.id)), ["vault-2"]);
+
+  for (let count = 0; count < 12; count += 1) {
+    await api.addLink(rpBoard.id, { url: `https://rp-many.com/${count}` });
+    await api.createRestorePoint();
+  }
+  assert.equal((await api.listRestorePoints()).length, 10);
+  assert.equal(Object.keys(storage).filter((key) => key.startsWith("taboraRestorePoint:")).length, 10);
 
   console.log("shared state tests passed");
 })().catch((error) => {

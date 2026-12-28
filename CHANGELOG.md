@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Command palette.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) on the new-tab page and type to run an action, open a bookmark, or jump to a page or board. Before you type, it lists your recently opened links and common actions. When nothing matches, <kbd>Enter</kbd> searches the web.
+- **Restore points.** *Settings → Data and backup* lists earlier copies of your pages and boards, with a Restore button. Tabora makes one each day and before an import, a backup restore or Smart organize, and you can make one yourself. The last 10 are kept in this browser profile. Restoring first saves how things are now, and leaves preferences and vaults alone. Locking a page in a vault also removes it from older restore points.
 
 ## [3.5.2] - 2026-12-28
 

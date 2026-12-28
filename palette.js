@@ -54,6 +54,8 @@ const PALETTE_ACTIONS = [
   { title: () => (appState.settings.incognitoMode ? "Turn off private opening" : "Open links privately"), icon: "private", words: "incognito window", run: clickTool("#incognitoTool") },
   { title: "Change wallpaper", icon: "image", words: "background appearance theme picture", run: () => openAppearancePanel() },
   { title: "Open Trash", icon: "trash", words: "deleted restore recover bin", run: clickTool("#trashTool") },
+  { title: "Restore points", detail: "go back to an earlier copy", icon: "clock", words: "backup history recover revert snapshot", run: () => openSettings("data") },
+  { title: "Create a restore point", icon: "clock", words: "backup save snapshot", run: () => createManualRestorePoint() },
   { title: "Export Tabora data", icon: "export", words: "backup download save file", run: () => exportTaboraData() },
   { title: "Settings", icon: "settings", words: "preferences options", run: () => openSettings() },
   { title: "PDF reader settings", icon: "settings", words: "preferences options", run: () => openSettings("reader") },

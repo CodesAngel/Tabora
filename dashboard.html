@@ -259,6 +259,12 @@
             <h2>Data and backup</h2>
             <p class="settings-lead">No account is needed. Pages, boards, links and preferences stay in this browser profile.</p>
             <fieldset class="settings-group">
+              <legend>Restore points</legend>
+              <div id="restorePointList" class="restore-point-list"></div>
+              <button id="showAllRestorePoints" class="restore-point-more" type="button" hidden>Show all</button>
+              <div class="setting-select-row"><span><strong>Create one now</strong><small>Tabora also makes one each day and before big changes. The last 10 are kept.</small></span><button id="createRestorePoint" class="secondary-button" type="button">Create</button></div>
+            </fieldset>
+            <fieldset class="settings-group">
               <legend>Backup</legend>
               <div class="setting-select-row"><span><strong>Export Tabora data</strong><small>Save everything as a file you can keep or import into another browser profile.</small></span><button id="exportTaboraData" class="secondary-button" type="button">Export data</button></div>
               <div class="setting-select-row"><span><strong>Export backup</strong><small>A JSON copy for troubleshooting or a restore.</small></span><button id="supportExport" class="secondary-button" type="button">Export backup</button></div>

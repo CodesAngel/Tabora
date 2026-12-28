@@ -15,7 +15,7 @@ The three problems noticed during the review (middle-click, web pages ending in 
    - [ ] Link health: a `#section` link passes in Chromium. Try it on your own bookmarks.
    - [x] "Close tabs after Save All Tabs" leaves the window open with a new tab, in both browsers.
 2. [ ] Publish 3.5.2: store screenshots (1280x800) and the 440x280 promo tile are still missing, then upload the zip.
-   Show a mockup before building any new feature. Restore points come next (mockup shown, not approved yet).
+   Show a mockup before building any new feature. Command palette and restore points are built (branch only).
 3. [ ] Then pick from "Left to do" below.
 
 **Firefox rules found while testing:** call `permissions.request` before any `await` in a click handler, or Firefox refuses to ask. Firefox cannot read or open `file:` addresses at all (`canOpenLocalFiles`), so local PDFs always go through the file picker.
@@ -89,7 +89,7 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - [ ] 05 Library insights
 - [ ] 06 Theme studio
 - [ ] 07 Quick capture with highlights and reminders
-- [ ] 08 Backup, restore points and export
+- [ ] 08 Backup, restore points and export: restore points are built (`TABORA_RESTORE_*` in `shared.js`), unreleased. Locking a page must call `removeLockedPageFromRestorePoints`, or older points keep it in plain text. Scheduled or encrypted backup files are not built.
 
 ### Done after 3.2.0 (commit `6082f2f`, released in 3.3.0)
 - `link.createdAt` set on every new link; older links get it from the timestamp inside their id (`timestampFromId`). Popup says "On Home · saved 3 days ago" (`formatRelativeTime`).

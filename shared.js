@@ -964,6 +964,134 @@ async function renamePage(pageId, name) {
   });
 }
 
+// Restore points: copies of the workspace (not the preferences) kept in this browser profile.
+// The list and each copy have their own storage key, so listing them stays cheap.
+const TABORA_RESTORE_INDEX_KEY = "taboraRestoreIndex";
+const TABORA_RESTORE_POINT_PREFIX = "taboraRestorePoint:";
+const TABORA_MAX_RESTORE_POINTS = 10;
+const TABORA_RESTORE_FIELDS = ["pages", "boards", "trash", "recentlyOpened", "moods", "vaults"];
+
+async function readRestoreIndex() {
+  const index = (await taboraApi.storage.local.get(TABORA_RESTORE_INDEX_KEY))[TABORA_RESTORE_INDEX_KEY];
+  return { checkedDay: String(index?.checkedDay || ""), points: Array.isArray(index?.points) ? index.points.filter(isRecord) : [] };
+}
+
+async function readRestorePoint(id) {
+  const key = TABORA_RESTORE_POINT_PREFIX + id;
+  return (await taboraApi.storage.local.get(key))[key] || null;
+}
+
+async function listRestorePoints() {
+  return (await readRestoreIndex()).points;
+}
+
+// Opening links is not a change worth a new copy.
+function restoreFingerprint(data) {
+  const fields = TABORA_RESTORE_FIELDS.filter((key) => key !== "recentlyOpened").map((key) => data[key]);
+  return JSON.stringify(fields, (key, value) => (key === "lastUsedAt" ? undefined : value));
+}
+
+function restoreCounts(data) {
+  return { pages: data.pages.length, boards: data.boards.length, links: data.boards.reduce((count, board) => count + board.links.length, 0) };
+}
+
+// Call inside withStateLock. Returns null when nothing changed since the newest point.
+async function writeRestorePoint(state, reason, checkedDay = "") {
+  const index = await readRestoreIndex();
+  if (checkedDay) index.checkedDay = checkedDay;
+  const data = Object.fromEntries(TABORA_RESTORE_FIELDS.map((key) => [key, state[key]]));
+  const newest = index.points[0] && await readRestorePoint(index.points[0].id);
+  if (newest && restoreFingerprint(newest.data) === restoreFingerprint(data)) {
+    if (checkedDay) await taboraApi.storage.local.set({ [TABORA_RESTORE_INDEX_KEY]: index });
+    return null;
+  }
+  const point = { id: makeId("restore"), createdAt: Date.now(), reason, ...restoreCounts(data) };
+  const removed = index.points.slice(TABORA_MAX_RESTORE_POINTS - 1);
+  index.points = [point, ...index.points.slice(0, TABORA_MAX_RESTORE_POINTS - 1)];
+  await taboraApi.storage.local.set({ [TABORA_RESTORE_POINT_PREFIX + point.id]: { data }, [TABORA_RESTORE_INDEX_KEY]: index });
+  if (removed.length) await taboraApi.storage.local.remove(removed.map((item) => TABORA_RESTORE_POINT_PREFIX + item.id));
+  return point;
+}
+
+async function createRestorePoint(reason = "manual") {
+  return withStateLock(async () => writeRestorePoint(await getTaboraState(), reason));
+}
+
+async function ensureDailyRestorePoint(now = new Date()) {
+  const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  if ((await readRestoreIndex()).checkedDay === today) return null;
+  return withStateLock(async () => {
+    // Another tab may have done it while this one waited.
+    if ((await readRestoreIndex()).checkedDay === today) return null;
+    const state = await getTaboraState();
+    return state.boards.length || state.vaults.length ? writeRestorePoint(state, "daily", today) : null;
+  });
+}
+
+// Goes back to a point and first saves how things are now. Preferences stay as they are.
+async function restoreFromPoint(id) {
+  return withStateLock(async () => {
+    const point = await readRestorePoint(id);
+    if (!point) return null;
+    const state = await getTaboraState();
+    const before = structuredClone(state);
+    const restored = parseTaboraBackup({ ...point.data, settings: state.settings });
+    await writeRestorePoint(before, "restore");
+
+    // A page that was locked after this point was taken out of it. If it is unlocked now, keep it.
+    const locked = new Set(point.lockedPageIds || []);
+    const pageIds = new Set(restored.pages.map((page) => page.id));
+    const boardIds = new Set(restored.boards.map((board) => board.id));
+    const linkIds = new Set(restored.boards.flatMap((board) => board.links.map((link) => link.id)));
+    const keptPages = state.pages.filter((page) => locked.has(page.id) && !pageIds.has(page.id));
+    const keptIds = new Set(keptPages.map((page) => page.id));
+    const keptBoards = state.boards.filter((board) => keptIds.has(board.pageId) && !boardIds.has(board.id))
+      .map((board) => ({ ...board, links: board.links.filter((link) => !linkIds.has(link.id)) }));
+    // Never lose a vault: its page exists nowhere else. The current one wins over an older copy of the same page.
+    const vaultPages = new Set(state.vaults.map((vault) => vault.pageId).filter(Boolean));
+    const vaultIds = new Set(state.vaults.map((vault) => vault.id));
+    const olderVaults = restored.vaults.filter((vault) => !vaultIds.has(vault.id) && !vaultPages.has(vault.pageId) && !keptIds.has(vault.pageId));
+
+    for (const key of TABORA_RESTORE_FIELDS) state[key] = restored[key];
+    state.pages = [...restored.pages, ...keptPages];
+    state.boards = [...restored.boards, ...keptBoards];
+    state.vaults = [...before.vaults, ...olderVaults];
+    if (!state.pages.some((page) => page.id === state.settings.activePageId)) state.settings.activePageId = "home";
+    normalizeState(state);
+    await taboraApi.storage.local.set({
+      [TABORA_STORAGE_KEY]: state,
+      [TABORA_UNDO_KEY]: { label: "Restore", changes: createUndoChanges(before, state), savedAt: Date.now() }
+    });
+    return { state, ...restoreCounts(state) };
+  });
+}
+
+// Call inside updateTaboraState when a page is locked: older points would still hold it in plain text.
+async function removeLockedPageFromRestorePoints(pageId, boards, trash = []) {
+  const index = await readRestoreIndex();
+  const trashed = trash.map((entry) => entry.value).filter(Boolean);
+  const boardIds = new Set([...boards, ...trashed].map((item) => item.id));
+  const linkIds = new Set([...boards, ...trashed].flatMap((item) => (Array.isArray(item.links) ? item.links : [item])).map((link) => link.id));
+  const belongs = (board) => board.pageId === pageId || boardIds.has(board.id);
+  const withoutLinks = (board) => ({ ...board, links: (board.links || []).filter((link) => !linkIds.has(link.id)) });
+  const changes = {};
+  for (const item of index.points) {
+    const point = await readRestorePoint(item.id);
+    if (!point) continue;
+    const { data } = point;
+    data.pages = data.pages.filter((page) => page.id !== pageId);
+    data.boards = data.boards.filter((board) => !belongs(board)).map(withoutLinks);
+    data.trash = data.trash
+      .filter((entry) => entry.pageId !== pageId && !boardIds.has(entry.boardId) && !belongs(entry.value || {}) && !linkIds.has(entry.value?.id))
+      .map((entry) => (Array.isArray(entry.value?.links) ? { ...entry, value: withoutLinks(entry.value) } : entry));
+    data.recentlyOpened = data.recentlyOpened.filter((entry) => entry.pageId !== pageId && !boardIds.has(entry.boardId) && !linkIds.has(entry.linkId));
+    point.lockedPageIds = [...new Set([...(point.lockedPageIds || []), pageId])];
+    Object.assign(item, restoreCounts(data));
+    changes[TABORA_RESTORE_POINT_PREFIX + item.id] = point;
+  }
+  if (Object.keys(changes).length) await taboraApi.storage.local.set({ ...changes, [TABORA_RESTORE_INDEX_KEY]: index });
+}
+
 async function deletePage(pageId) {
   return updateTaboraState((state) => {
     const page = state.pages.find((item) => item.id === pageId);

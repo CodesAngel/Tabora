@@ -1017,6 +1017,36 @@ async function waitForTargets() {
     await refresh();
   })()`);
 
+  // Restore points: made before an import, restored through Settings, and undone by the point saved first.
+  const restoreFlow = await client.evaluate(`(async () => {
+    const until = async (test) => { for (let i = 0; i < 100; i += 1) { if (await test()) return; await new Promise((resolve) => setTimeout(resolve, 50)); } throw new Error("restore flow timed out"); };
+    const board = (await addBoard(activePage().id, "Restore board", [{ title: "Kept", url: "https://example.com/restore-kept" }])).result;
+    await refresh();
+    prepareImport([{ name: "Restore import", links: [{ title: "Imported", url: "https://example.com/restore-imported" }] }]);
+    document.querySelector("#importFetchDetails").checked = false;
+    document.querySelector("#commitImport").click();
+    await until(async () => (await getTaboraState()).boards.some((item) => item.name === "Restore import"));
+    await until(() => !document.querySelector("#commitImport").disabled || !nodes.importDialog.open);
+    document.querySelector("#importFetchDetails").checked = true;
+    openSettings("data");
+    await until(() => document.querySelector("#restorePointList button"));
+    const row = document.querySelector("#restorePointList .setting-select-row");
+    const label = row.querySelector("strong").textContent;
+    row.querySelector("button").click();
+    await until(() => nodes.deleteConfirmDialog.open);
+    document.querySelector("#deleteConfirmSubmit").click();
+    await until(async () => !(await getTaboraState()).boards.some((item) => item.name === "Restore import"));
+    await until(() => !nodes.settingsDialog.open);
+    const kept = (await getTaboraState()).boards.some((item) => item.id === board.id);
+    const newest = (await listRestorePoints())[0].reason;
+    await deleteBoard(board.id);
+    await refresh();
+    return { label, kept, newest };
+  })()`);
+  assert.match(restoreFlow.label, /^Before import · Today, /);
+  assert.equal(restoreFlow.kept, true);
+  assert.equal(restoreFlow.newest, "restore");
+
   const popupUrl = new URL("popup.html", page.url).href;
   await client.send("Page.navigate", { url: popupUrl });
   // Wait until the popup has applied its theme instead of sleeping a fixed time.

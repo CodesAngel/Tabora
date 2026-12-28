@@ -66,6 +66,7 @@
 
 ### Stay safe
 
+- **Restore points**: Tabora keeps the last 10 copies of your pages and boards, made daily and before big changes. Go back in *Settings → Data and backup*. They live in this browser profile, so export a backup file too.
 - **Undo** the last change with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 - **Trash** keeps deleted boards and links for 30 days.
 - **Backup and restore**: export your whole workspace as a `.json` file and restore it later. The restore can be undone.
@@ -143,6 +144,7 @@ Tabora has no account, no server and no analytics.
 
 - Your pages, boards, links and settings are stored only in this browser profile.
 - Your PDF reading position, highlights, notes and drawings are stored there too. The PDF files are not.
+- Restore points are copies kept in the same place. Something you delete for good can stay in them until 10 newer ones have replaced them. A page you lock in a vault is removed from them.
 - Tabora contacts a website only after you grant optional site access: to fetch the title and icon of a link you save, to run the link health check, or to download an online PDF you open in the reader. The first two send no cookies. A PDF download sends your cookies for that site, so PDFs behind a sign-in open.
 - "Search the web" hands what you typed to your browser's default search engine.
 - Exports, backups and shared files stay on your device until you choose to share them.
@@ -253,7 +255,7 @@ Ideas being explored for upcoming releases:
 - A **session timeline** with automatic snapshots of closed windows
 - **Tags, saved filters** and List, Tiles or Queue views for each board
 - A **theme studio** with accent colors picked automatically from the wallpaper
-- **Restore points** and scheduled, encrypted backup files
+- Scheduled, encrypted **backup files**
 
 ## Contributing
 

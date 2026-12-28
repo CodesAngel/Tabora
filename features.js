@@ -215,6 +215,7 @@ async function smartOrganizeCurrentPage() {
     submitLabel: "Organize page"
   });
   if (!confirmed) return;
+  await saveRestorePointBefore("organize");
   await updateTaboraState((state) => {
     const boards = state.boards.filter((board) => board.pageId === page.id);
     const categorized = boards.flatMap((board) => board.links.map((link) => ({ link, category: categorizeLink(link) })));
@@ -338,6 +339,13 @@ function renderVaults() {
         const { result: unlocked } = await updateTaboraState((state) => {
           // A second submit, or another tab, may have unlocked it while the password was being checked.
           if (!state.vaults.some((item) => item.id === vault.id)) return false;
+          // After a restore, the same page may already be here. Keep both.
+          if (state.pages.some((item) => item.id === payload.page.id)) {
+            payload.page = { ...payload.page, id: makeId("page") };
+            payload.boards = payload.boards.map((board) => ({ ...board, id: makeId("board"), pageId: payload.page.id, links: board.links.map((link) => ({ ...link, id: makeId("link") })) }));
+            payload.recentlyOpened = [];
+            payload.trash = [];
+          }
           state.pages.push(payload.page);
           state.boards.push(...payload.boards);
           // Vaults made before v3.2 did not carry activity or trash.
@@ -515,7 +523,9 @@ document.querySelector("#vaultForm").addEventListener("submit", async (event) =>
     const recentlyOpened = state.recentlyOpened.filter(belongsToPage);
     const trash = state.trash.filter(belongsToPage);
     const encrypted = await encryptWithPassword({ page, boards, recentlyOpened, trash }, password);
-    state.vaults.push({ id: makeId("vault"), createdAt: Date.now(), ...encrypted });
+    await removeLockedPageFromRestorePoints(pageId, boards, trash);
+    // The page id is random and says nothing about the page; it lets a restore recognise an older copy.
+    state.vaults.push({ id: makeId("vault"), createdAt: Date.now(), pageId, ...encrypted });
     state.pages = state.pages.filter((item) => item.id !== pageId);
     state.boards = state.boards.filter((board) => board.pageId !== pageId);
     state.recentlyOpened = state.recentlyOpened.filter((entry) => !belongsToPage(entry));
