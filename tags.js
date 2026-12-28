@@ -167,6 +167,7 @@ const tagField = (() => {
 
   return {
     set(value) { tags = cleanTags(value); input.value = ""; selected = 0; renderChips(); hideList(); },
+    focus: () => input.focus(),
     // Text still in the box counts as a tag.
     read: () => cleanTags([...tags, ...input.value.split(",")])
   };

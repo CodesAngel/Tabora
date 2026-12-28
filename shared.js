@@ -211,6 +211,7 @@ function createDefaultState() {
       shortenLongTitles: true,
       openLinksInNewTab: false,
       showBookmarkDescriptions: true,
+      alwaysShowButtons: true,
       closeTabsAfterSaveAll: false,
       quickSaveDestination: "current-page",
       activeMoodId: "",

@@ -504,6 +504,27 @@ body.light-theme .pdf-progress { background: rgba(0, 0, 0, 0.12); }
 .link-actions { display: none; align-items: center; padding-right: 4px; }
 .bookmark-row:hover .link-actions, .organize-mode .link-actions { display: flex; }
 .link-actions button:last-child:hover { color: var(--danger); }
+.link-actions [data-link-menu] { display: none; }
+
+/* Settings → Layout → Always show buttons: one quiet menu button per link, so nothing moves when you point at it.
+   Organize mode keeps the three buttons. */
+.always-buttons:not(.organize-mode) .link-actions { display: flex; padding-right: 0; }
+.always-buttons:not(.organize-mode) .link-actions button { display: none; }
+.always-buttons:not(.organize-mode) .link-actions [data-link-menu] { display: grid; width: 26px; opacity: 0.7; }
+.always-buttons .board-actions { opacity: 1; }
+.always-buttons .board-icon-button { opacity: 0.7; }
+.always-buttons .board-card:hover .board-icon-button, .always-buttons .board-icon-button:focus-visible, .always-buttons .board-icon-button[aria-expanded="true"],
+.always-buttons:not(.organize-mode) :is(.bookmark-row:hover [data-link-menu], [data-link-menu]:focus-visible, [data-link-menu][aria-expanded="true"]) { opacity: 1; }
+.link-actions [data-link-menu][aria-expanded="true"], .board-icon-button[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.always-buttons .page-tab-item.active .page-tab { transform: translateX(-9px); }
+.always-buttons .page-tab-item.active .page-options-button { opacity: 0.8; pointer-events: auto; transform: none; }
+/* Without a pointer that hovers, the menu button is the only way to these actions. */
+@media (hover: none) {
+  body:not(.organize-mode) .link-actions { display: flex; }
+  body:not(.organize-mode) .link-actions button { display: none; }
+  body:not(.organize-mode) .link-actions [data-link-menu] { display: grid; }
+  .board-actions { opacity: 1; }
+}
 
 .link-editor-open .board-links, .link-editor-open .board-footer { display: none; }
 .inline-link-editor { margin: 12px 16px 16px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--surface-solid) 82%, transparent); }
@@ -590,6 +611,8 @@ body.light-theme .pdf-progress { background: rgba(0, 0, 0, 0.12); }
 
 .board-card.is-smart .board-header { position: relative; }
 .board-card.is-smart .board-actions { position: absolute; right: 0; border-radius: 6px; background: var(--surface-solid); }
+.always-buttons .board-card.is-smart .board-header { gap: 0; }
+.always-buttons .board-card.is-smart .board-actions { position: static; margin-right: -6px; background: transparent; }
 .smart-mark { display: grid; margin-left: 8px; flex: 0 0 auto; color: var(--muted); }
 .smart-mark svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .smart-empty { margin: 0; padding: 10px 6px; color: var(--muted); font-size: var(--text-sm); }
