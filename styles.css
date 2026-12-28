@@ -513,6 +513,8 @@ body.light-theme .pdf-progress { background: rgba(0, 0, 0, 0.12); }
 .always-buttons:not(.organize-mode) .link-actions [data-link-menu] { display: grid; width: 26px; opacity: 0.7; }
 .always-buttons .board-actions { opacity: 1; }
 .always-buttons .board-icon-button { opacity: 0.7; }
+/* Light wallpapers leave too little contrast for faded dots. */
+.always-buttons.light-theme:not(.organize-mode) .link-actions [data-link-menu], .always-buttons.light-theme .board-icon-button { opacity: 1; }
 .always-buttons .board-card:hover .board-icon-button, .always-buttons .board-icon-button:focus-visible, .always-buttons .board-icon-button[aria-expanded="true"],
 .always-buttons:not(.organize-mode) :is(.bookmark-row:hover [data-link-menu], [data-link-menu]:focus-visible, [data-link-menu][aria-expanded="true"]) { opacity: 1; }
 .link-actions [data-link-menu][aria-expanded="true"], .board-icon-button[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
