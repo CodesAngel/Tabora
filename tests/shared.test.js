@@ -251,6 +251,12 @@ vm.runInContext(source, context);
   assert.equal(url("\\\\server\\share\\a.pdf"), "file://server/share/a.pdf");
   assert.equal(url("file:///C:/docs/a.pdf#page=4"), "file:///C:/docs/a.pdf");
   assert.equal(url("file:///c:/docs/a.pdf"), "file:///C:/docs/a.pdf");
+  assert.equal(url("/home/me/a.pdf"), "file:///home/me/a.pdf");
+  assert.equal(url("'/Users/me/My Docs/50% b#1.pdf'"), "file:///Users/me/My%20Docs/50%25%20b%231.pdf");
+  assert.equal(url("/home/me/notes.txt"), "");
+  assert.equal(url("/home/me/a\\b.pdf"), "");
+  assert.equal(url("~/a.pdf"), "");
+  assert.equal(url("//example.com/a.pdf"), "https://example.com/a.pdf");
   assert.equal(url("C:\\docs\\notes.txt"), "");
   assert.equal(url("C:\\docs\\"), "");
   assert.equal(url("C:\\docs\\.pdf"), "");
@@ -344,6 +350,12 @@ vm.runInContext(source, context);
   assert.equal(api.linkOpenUrl({ id: "x", url: "https://example.com/a.pdf", pdf: { page: 5 } }, false), "https://example.com/a.pdf#page=5");
   assert.equal(api.linkOpenUrl({ id: "x", url: "https://example.com/a.pdf", pdf: { page: 5 } }, true), "chrome-extension://test/reader.html?link=x");
   assert.equal(api.linkOpenUrl({ id: "x", url: "https://example.com/page.html" }, true), "https://example.com/page.html");
+  // Pages about a PDF are web pages, unless the reader was already used for that link.
+  for (const pageUrl of ["https://github.com/a/b/blob/main/c.pdf", "https://gitlab.com/a/b/-/blob/main/c.pdf", "https://bitbucket.org/a/b/src/main/c.pdf", "https://en.wikipedia.org/wiki/File:C.pdf"]) {
+    assert.equal(api.linkOpenUrl({ id: "x", url: pageUrl, pdf: { page: 5 } }, true), pageUrl);
+    assert.equal(api.linkOpenUrl({ id: "x", url: pageUrl, pdf: { pages: 9 } }, true), "chrome-extension://test/reader.html?link=x");
+  }
+  assert.equal(api.linkOpenUrl({ id: "x", url: "https://github.com/a/b/raw/main/c.pdf" }, true), "chrome-extension://test/reader.html?link=x");
 
   // Local paths never go into a shared package.
   await api.addLink(pdfBoard.id, { url: "C:\\docs\\private.pdf" });

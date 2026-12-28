@@ -121,7 +121,7 @@ async function waitForTargets() {
   // Local PDFs: saved from a path through the real dialog, and opened at the saved page.
   const pdfPath = path.join(os.tmpdir(), "tabora-smoke-fixture.pdf");
   fs.writeFileSync(pdfPath, makePdf(5));
-  const pdfUrl = `file:///${pdfPath.replace(/\\/g, "/")}`;
+  const pdfUrl = `file:///${pdfPath.replace(/\\/g, "/").replace(/^\//, "")}`;
   const pdfFlow = await client.evaluate(`(async () => {
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const previousNewTab = (await getTaboraState()).settings.openLinksInNewTab;
@@ -220,6 +220,15 @@ async function waitForTargets() {
   }
   const openCard = (linkId) => client.evaluate(`document.querySelector('[data-open-link="${linkId}"]').click()`);
   const pageHasInk = `(() => { const c = document.querySelector(".reader-page canvas"); if (!c) return false; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 80 && d[i + 3] > 0) return true; return false; })()`;
+
+  // Middle-click goes through Tabora too: the reader opens and the link is recorded.
+  const middlePrevented = await client.evaluate(`(async () => {
+    await updateTaboraState((state) => { state.recentlyOpened = []; });
+    return !document.querySelector('[data-open-link="${readerSetup.linkId}"] strong').dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }));
+  })()`);
+  assert.equal(middlePrevented, true);
+  await closeReader(await attachReader(readerSetup.linkId));
+  await waitFor(client, `(async () => (await getTaboraState()).recentlyOpened[0]?.linkId === "${readerSetup.linkId}")()`, "the middle-click to be recorded");
 
   // First read: pages draw, and moving to page 4 is saved with the page count.
   await openCard(readerSetup.linkId);

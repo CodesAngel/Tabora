@@ -6,19 +6,18 @@ Last updated: 2026-12-28
 
 **State:** all 17 bugs from the full code review are fixed and merged to `main` (PR 7, commits `1e92b0f` and `b02acab`). They are not released: the manifest still says 3.5.1 and the notes are under `[Unreleased]` in `CHANGELOG.md`. No CI runs on GitHub, so run the tests by hand.
 
+The three problems noticed during the review (middle-click, web pages ending in `.pdf`, Linux and macOS paths) are fixed on `claude/vibrant-lovelace-gy7lsh`, with one more found while testing Firefox: `sourceOrigin` in `reader.js` must not contain a port, because Firefox never matches such a pattern.
+
 **Next, in this order:**
-1. Check by hand (none of this has been tested for real):
-   - [ ] Firefox, all main features.
-   - [ ] Open an online PDF and click Allow.
-   - [ ] Link health on real bookmarks, including one with a `#section`.
-   - [ ] "Close tabs after Save All Tabs" on a window where every tab gets saved: the window should stay open with a new tab.
+1. Check by hand. Scripted runs in Chromium and Firefox 162 (2026-12-28, scripts not in the repo) covered part of this:
+   - [ ] Firefox: links, search, the reader with an online PDF, and the popup and dialogs opening all pass. Still to do: a local PDF, import, Rooms, vaults, dragging, how it looks.
+   - [ ] Online PDF: Allow works in Firefox with the browser's own question switched off. Click through the real question once.
+   - [ ] Link health: a `#section` link passes in Chromium. Try it on your own bookmarks.
+   - [x] "Close tabs after Save All Tabs" leaves the window open with a new tab, in both browsers.
 2. [ ] Release: raise the version in `manifest.json`, date the changelog section, add a row to the version table in `CHROMEWEBSTORE.md`.
 3. [ ] Then pick from "Left to do" below.
 
-**Noticed during the review, from reading the code only, not fixed:**
-- Middle-click on a bookmark uses the plain address, so it skips the PDF reader and "Recently opened".
-- An address ending in `.pdf` that is really a web page (a GitHub file page, for example) opens in the reader and fails there.
-- Local PDF paths work in Windows form or as `file:///`; a Linux or macOS path such as `/home/me/a.pdf` is refused.
+**How `.pdf` web pages are handled:** `isPdfWebPage` (`shared.js`) knows GitHub, GitLab, Bitbucket and Wikipedia file pages. For any other site the reader looks at the download and goes to the page when it is HTML. Links that already have reading progress or notes stay in the reader.
 
 ## Where the designs live
 
@@ -138,4 +137,4 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 
 ### Running the smoke test on Linux
 - It passes in headless Chromium with `--window-size=1400,900`. At the default size the search-panel width check fails.
-- It types Windows-style temp paths, which Linux paths are not. The 2026-12-28 runs used a scratch copy with those paths changed to `file://` addresses; the copy is not in the repo.
+- It runs unchanged on Linux now that Linux paths are accepted.

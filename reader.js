@@ -150,7 +150,7 @@ async function openInBrowserViewer() {
 
 function localPath() {
   try {
-    return decodeURIComponent(new URL(link.url).pathname).replace(/^\//, "");
+    return decodeURIComponent(new URL(link.url).pathname).replace(/^\/(?=[a-z]:)/i, "");
   } catch {
     return link.url;
   }
@@ -172,14 +172,32 @@ function fileSchemeAccessAllowed() {
 async function readLocalFile(url) {
   const response = await fetch(url, isLocalPdfUrl(url) ? undefined : { credentials: "include" });
   if (!response.ok) throw new Error(`error ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+  const data = new Uint8Array(await response.arrayBuffer());
+  // An address ending in ".pdf" can still be a web page: a file page, or a sign-in page in front of the file.
+  const isHtml = /^(?:text\/html|application\/xhtml\+xml)\b/i.test(response.headers.get("content-type") || "");
+  if (!isLocalPdfUrl(url) && isHtml && !new TextDecoder("latin1").decode(data.subarray(0, 1024)).includes("%PDF-")) throw new WebPageError();
+  return data;
+}
+
+class WebPageError extends Error {}
+
+function showWebPage() {
+  // Nothing read or marked here yet: go straight to the page.
+  if (!link.pdf?.pages && !link.annotations) { location.replace(link.url); return; }
+  showPrompt({
+    title: "This address shows a web page, not a PDF",
+    text: `You may need to sign in to ${sourceHost()} first, or the file may have moved. Your place and notes are still saved.`,
+    actions: [{ label: "Open the page", primary: true, run: () => taboraApi.tabs.create({ url: link.url, active: true }) }, { label: "Try again", run: () => loadFromLink() }, chooseFileAction]
+  });
 }
 
 // The one permission this PDF needs: file access for local files, or the one website for online PDFs.
 function sourceOrigin() {
   if (isLocalPdfUrl(link.url)) return FILE_ORIGIN;
   try {
-    return `${new URL(link.url).origin}/*`;
+    // Without the port: Firefox never matches a pattern that has one.
+    const { protocol, hostname } = new URL(link.url);
+    return `${protocol}//${hostname}/*`;
   } catch {
     return "";
   }
@@ -270,6 +288,7 @@ async function loadFromLink() {
   try {
     data = await readLocalFile(link.url);
   } catch (error) {
+    if (error instanceof WebPageError) { showWebPage(); return; }
     await showAccessPrompt(error?.message);
     return;
   }

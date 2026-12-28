@@ -460,17 +460,20 @@ function cleanLinkTitle(value, fallback) {
 
 const TABORA_MAX_PDF_PAGE = 100000;
 
-// "C:\docs\a.pdf", "\\server\share\a.pdf" and "file:///C:/docs/a.pdf" are local paths.
+// "C:\docs\a.pdf", "\\server\share\a.pdf", "/home/me/a.pdf" and "file:///C:/docs/a.pdf" are local paths.
 function looksLikeLocalPath(value) {
-  return /^"?(?:[a-z]:[\\/]|\\\\|file:)/i.test(String(value || "").trim());
+  return /^["']?(?:[a-z]:[\\/]|\\\\|\/(?!\/)|file:)/i.test(String(value || "").trim());
 }
 
 // Only PDF files can be saved from the computer. Anything else on disk is rejected.
 function normalizeLocalPdf(value) {
-  const text = String(value || "").trim().replace(/^"(.*)"$/, "$1").trim();
+  const text = String(value || "").trim().replace(/^(["'])(.*)\1$/, "$2").trim();
   let href = "";
   if (/^file:/i.test(text)) {
     href = text;
+  } else if (/^\/(?!\/)/.test(text)) {
+    // Linux and macOS. A backslash there is part of the name, so it is not a separator.
+    href = `file://${text.split("/").map(encodeURIComponent).join("/")}`;
   } else {
     const parts = text.replace(/\\/g, "/").split("/");
     const encode = (segments) => segments.map(encodeURIComponent).join("/");
@@ -502,6 +505,19 @@ function isLocalPdfUrl(value) {
 function isPdfUrl(value) {
   try {
     return /\.pdf$/i.test(new URL(value).pathname);
+  } catch {
+    return false;
+  }
+}
+
+// GitHub, GitLab, Bitbucket and Wikipedia show a web page about the file at an address that ends in ".pdf".
+function isPdfWebPage(value) {
+  try {
+    const { hostname, pathname } = new URL(value);
+    if (/^(?:www\.)?github\.com$/i.test(hostname)) return /^\/[^/]+\/[^/]+\/(?:blob|blame|commits)\//.test(pathname);
+    if (/^bitbucket\.org$/i.test(hostname)) return /^\/[^/]+\/[^/]+\/src\//.test(pathname);
+    if (/(?:^|\.)(?:wikipedia|wikimedia)\.org$/i.test(hostname)) return /^\/wiki\//.test(pathname);
+    return /\/-\/(?:blob|blame|commits)\//.test(pathname);
   } catch {
     return false;
   }
@@ -643,8 +659,10 @@ function readerUrl(link) {
 // PDFs open in Tabora's reader when it is on; otherwise they open in the browser's viewer at the saved page.
 function linkOpenUrl(link, useReader = false) {
   const url = normalizeUrl(link?.url);
-  if (url && useReader && isPdfUrl(url) && link.id) return readerUrl(link);
-  const page = url && isPdfUrl(url) ? cleanPdfPage(link.pdf?.page) : 0;
+  // Someone may have picked the real file for such a page and marked it up, so those links keep the reader.
+  const isPage = isPdfWebPage(url) && !link.pdf?.pages && !link.annotations;
+  if (url && useReader && isPdfUrl(url) && !isPage && link.id) return readerUrl(link);
+  const page = url && isPdfUrl(url) && !isPdfWebPage(url) ? cleanPdfPage(link.pdf?.page) : 0;
   return page ? `${url}#page=${page}` : url;
 }
 
@@ -676,6 +694,7 @@ function linkSubtitle(link) {
 }
 
 function invalidLinkMessage(value) {
+  if (/^["']?~\//.test(String(value || "").trim())) return "Use the full path, such as /home/you/book.pdf";
   return looksLikeLocalPath(value) ? "Only .pdf files can be saved from your computer" : "Enter a valid web address";
 }
 

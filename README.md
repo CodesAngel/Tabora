@@ -48,7 +48,7 @@
 - **Recently opened** links sit in a row above your boards (you can hide it in *Settings → Layout*).
 - **Tips** point out one feature at a time, such as search, the popup or page shortcuts, and stop once you have used it or dismissed it (you can turn them off in *Settings → Layout*).
 - **Real site icons** in Chromium browsers, read from the browser's own icon cache: no network request and no site-access prompt. Sites the browser has never visited keep a letter tile.
-- **PDF files from your computer.** Paste a path such as `C:\docs\book.pdf` to save it. Only `.pdf` files are accepted. Local paths are never shared in boards or Rooms.
+- **PDF files from your computer.** Paste a path such as `C:\docs\book.pdf` or `/home/you/book.pdf` to save it. Only `.pdf` files are accepted. Local paths are never shared in boards or Rooms.
 - **PDF reader that remembers your page.** A saved PDF (local or online) opens in Tabora's own reader. It saves the page you reach, shows "Page 42 of 300" and a progress bar on the bookmark, and reopens on that page without showing page 1 first. The first time, your browser asks whether Tabora may read local files, or the one website an online PDF comes from. You can turn the reader off in *Settings*; the browser's own viewer then opens the PDF at the page you set under *Resume at page*.
   - **Reading:** zoom (remembered per PDF), fit width, fit page, page previews, a table of contents when the PDF has one, text selection and copy, and search with <kbd>Ctrl</kbd>+<kbd>F</kbd>.
   - **Marking up:** highlight text in four colours, stick typed notes on a page, and draw with a pen (four colours, three thicknesses, eraser, undo). A Notes tab lists them all and jumps to each.

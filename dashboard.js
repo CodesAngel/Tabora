@@ -1011,7 +1011,7 @@ function recordLinkOpenedInBackground(boardId, linkId) {
     .catch((error) => console.error("Could not record an opened link", error));
 }
 
-// Ctrl/Cmd+click opens a new tab and Shift+click a new window, like any other link.
+// Ctrl/Cmd+click and middle-click open a new tab and Shift+click a new window, like any other link.
 async function openSingleLink(link, event = null) {
   const incognito = appState.settings.incognitoMode;
   try {
@@ -1020,7 +1020,7 @@ async function openSingleLink(link, event = null) {
     const url = linkOpenUrl(link, appState.settings.openPdfsInReader !== false && !incognito) || link.url;
     if (incognito) {
       await extensionApi.windows.create({ url, incognito: true, focused: true });
-    } else if (event?.ctrlKey || event?.metaKey) {
+    } else if (event?.ctrlKey || event?.metaKey || event?.button === 1) {
       await extensionApi.tabs.create({ url, active: event.shiftKey });
     } else if (event?.shiftKey) {
       await extensionApi.windows.create({ url, focused: true });
@@ -1035,6 +1035,18 @@ async function openSingleLink(link, event = null) {
     else showToast(incognito ? PRIVATE_OPENING_HELP : "Could not open this link", "warning");
   }
 }
+
+// A middle-click fires "auxclick", not "click", and would follow the plain address without the reader or Recently opened.
+document.addEventListener("auxclick", async (event) => {
+  if (event.button !== 1) return;
+  const anchor = event.target.closest("[data-open-link], [data-recent-link], [data-search-open-link]");
+  if (!anchor) return;
+  event.preventDefault();
+  const { boardId, openLink, recentLink, searchOpenLink } = anchor.dataset;
+  const board = appState.boards.find((item) => item.id === boardId);
+  const link = board?.links.find((item) => item.id === (openLink || recentLink || searchOpenLink));
+  if (link) await openSingleLink(link, event);
+});
 
 async function writeClipboardText(text) {
   const value = String(text || "");
@@ -1965,7 +1977,7 @@ function parseTextLink(line) {
   if (!/[|,]/.test(line)) return { title: "", url: line };
   const isAddress = (value) => {
     const host = value.replace(/^https?:\/\//i, "").split(/[/?#]/)[0];
-    return looksLikeLocalPath(value) || (!/[|,]/.test(host) && Boolean(normalizeUrl(value)));
+    return (looksLikeLocalPath(value) || !/[|,]/.test(host)) && Boolean(normalizeUrl(value));
   };
   const whole = unquote(line);
   if (isAddress(whole) && (!/\s/.test(whole) || looksLikeLocalPath(whole))) return { title: "", url: whole };
