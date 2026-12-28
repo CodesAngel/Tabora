@@ -18,6 +18,8 @@ Tabora replaces the new-tab page with a visual workspace for organizing browser 
 
 Create pages for different areas of your life, arrange links into customizable boards, selectively import complete browser bookmark folders or individual links, save the current browser window, find duplicate links, restore deleted items, and switch between original light and dark themes.
 
+Add tags to any bookmark and find them from every page. Boards can also fill themselves, for example with unread PDFs, links you have not opened in 3 months, or everything with one tag.
+
 Press Ctrl+K to run any action, open a bookmark or jump to a board by typing its name. Restore points, made daily and before big changes, let you go back to an earlier copy of your boards.
 
 Read saved PDFs in a built-in reader that remembers your page and keeps your highlights, notes and drawings in your browser.
@@ -89,8 +91,8 @@ English
 | Personal communications | No | No | Not collected | No |
 | Location | No | No | Not collected | No |
 | Web history | Yes | No | Stores tab titles and addresses selected by the user | No |
-| User activity | Yes | No | Stores recently opened Tabora links and preferences locally | No |
-| Website content | Yes | No | Stores bookmark titles, notes, addresses, optional metadata, and PDF highlights, notes, drawings and reading position locally | No |
+| User activity | Yes | No | Stores recently opened Tabora links, when each saved link was last opened, and preferences locally | No |
+| Website content | Yes | No | Stores bookmark titles, notes, tags, addresses, optional metadata, and PDF highlights, notes, drawings and reading position locally | No |
 
 The optional broken-link checker and link-detail fetching send standard HTTP requests directly from the browser to the specific websites selected by the user. Tabora does not operate an intermediary server and does not transmit the user's workspace to Tabora or analytics services.
 
@@ -128,6 +130,7 @@ Tabora's Manifest V3 package is compatible with Chrome, Microsoft Edge, Brave, O
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 3.7.0 | 2026-12-28 | Tags on bookmarks, and boards that fill themselves by rules (unread PDFs, not opened in 3 months, added this week, by tag). Shared boards include tags. No new permissions | Draft |
 | 3.6.0 | 2026-12-28 | Command palette (Ctrl+K) and restore points. Bug fixes: undo, PDF notes and vaults no longer lose data, Rooms leave out local paths and PDF notes, PDF text selection and highlights line up with the words, middle-click and Ctrl+click open links correctly, Linux and macOS PDF paths, Firefox fixes for site access and PDFs. No new permissions | Draft |
 | 3.5.1 | 2026-12-09 | Settings window reorganised into five pages and styled like Workspace tools. No new permissions | Draft |
 | 3.5.0 | 2026-12-09 | PDF reader notes: Notes tab, sticky notes, faster opening on late pages, zoom around the pointer with Ctrl+scroll. No new permissions | Draft |

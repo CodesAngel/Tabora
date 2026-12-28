@@ -10,7 +10,7 @@ Tabora uses the Manifest V3 WebExtensions platform.
 | Microsoft Edge | `manifest.json` | Uses the same Chromium package; publish separately to Microsoft Edge Add-ons. |
 | Brave | `manifest.json` | Uses the same Chromium package. Load unpacked from `brave://extensions`. |
 | Opera and Vivaldi | `manifest.json` | Uses the same Chromium package. |
-| Firefox | `manifest.json` | The manifest includes Firefox MV3 signing metadata, uses Firefox's Promise-based WebExtension APIs when available, and falls back to Firefox's MV3 background-script environment. Test through `about:debugging#/runtime/this-firefox`; submit the same package to AMO for a signed install. |
+| Firefox 128 or newer | `manifest.json` | Older versions reject the data-collection declaration that Firefox Add-ons requires, so `strict_min_version` is 128. The manifest includes Firefox MV3 signing metadata, uses Firefox's Promise-based WebExtension APIs when available, and falls back to Firefox's MV3 background-script environment. Test through `about:debugging#/runtime/this-firefox`; submit the same package to AMO for a signed install. |
 | Safari | Converted package | Safari requires macOS and Xcode. Convert the project with `xcrun safari-web-extension-converter`, then build and sign the generated Safari app extension. |
 
 ## Development Checks

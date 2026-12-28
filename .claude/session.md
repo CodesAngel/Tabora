@@ -4,12 +4,13 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** 3.6.0 is on `main`, tagged `v3.6.0` and published on GitHub with its zip (checked: same files as the tested build). It holds the command palette, restore points and all fixes since 3.5.1. 3.5.2 was skipped as a release. Nothing is half-built.
+**State:** 3.7.0 is prepared on `claude/dreamy-noether-jisit9` (version, changelog, store texts, new dashboard picture): tags, boards that fill themselves, and `strict_min_version` 128 for Firefox. 3.6.0 is the last published release. Nothing is half-built.
 
 **Next, in this order:**
-1. [ ] Upload 3.6.0 to the Chrome Web Store (only the user can). The zip is on the GitHub release, the pictures are in `docs/store/`, the texts are in `CHROMEWEBSTORE.md`.
-2. [ ] **Tags and self-filling boards** are built and merged into `main` (approved mockup, 2026-12-28), under `[Unreleased]`. Not released yet. The Store pictures and texts do not mention them yet.
+1. [ ] Merge the 3.7.0 commit into `main` when the user says so. Then the user publishes tag `v3.7.0` with `Tabora-v3.7.0.zip` from their PC (cloud sessions cannot).
+2. [ ] Upload 3.7.0 to the Chrome Web Store (only the user can). It can replace 3.6.0 if that was never uploaded. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
 3. [ ] The user runs Link health once on their own bookmarks.
+4. [ ] Next feature: the user picks. A rotate button in the reader is a small one.
 
 **How the user wants to work:**
 - Show a mockup before building any new feature. Draw it over the real dashboard with its real styles; pictures from separate mockups have misled us before (see "Tried and dropped").
@@ -127,7 +128,7 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 
 ### Open questions and follow-ups
 - [x] Firefox 162, scripted with a real mouse (2026-12-28): links, search, popup, dialogs, reader, bookmark and pasted-link import with fetched titles, Rooms, vaults, dragging, palette, restore points.
-- [ ] **Firefox 127 and older refuse to install Tabora** ("corrupt" / "invalid"): they reject `data_collection_permissions` in the manifest. 128 installs. The manifest has no `strict_min_version`; the user has not decided on adding `128.0`.
+- [x] Firefox 127 and older refuse to install Tabora: they reject `data_collection_permissions` in the manifest. 3.7.0 says so with `strict_min_version` 128.0.
 - [x] `search.search` fallback (2026-12-28): works in real Firefox 109 and 110, but only in a copy without that manifest key, so no real user reaches it.
 - [x] Palette with Mac keys (2026-12-28): passes in Chromium set to report a Mac. Not tried on a real Mac.
 - [x] Reader (2026-12-28): 619-page book, real page scans and a 320-page made-up scan all pass. Idea: there is no rotate button, so sideways scans stay sideways.

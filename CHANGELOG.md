@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-28
+
 ### Added
 
 - **Tags.** The link dialog has a Tags box that suggests the tags you already use. Tags show on the bookmark; click one, or type `#design` in search, to see every link with that tag on all pages.
@@ -15,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Tabora now remembers when each bookmark was last opened. For links you opened before this version and that are no longer under Recently opened, *Last opened* counts from the day you saved them.
 - Shared boards, pages and Rooms include the tags of their links.
+- Tabora now states that it needs Firefox 128 or newer. Older versions already refused to install it, with a message that the file was corrupt.
 
 ## [3.6.0] - 2026-12-28
 
@@ -252,7 +255,8 @@ A reliability, privacy and polish release, based on a full code audit. It also b
 
 - First version of Tabora.
 
-[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.6.0...HEAD
+[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.7.0...HEAD
+[3.7.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.1...v3.6.0
 [3.5.1]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.0...v3.5.1
 [3.5.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.4.0...v3.5.0

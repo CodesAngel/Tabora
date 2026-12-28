@@ -180,7 +180,7 @@ Each browser profile has its own separate workspace. Use a backup or `.tabora` f
 | Browser | Status |
 |---|---|
 | Chrome, Edge, Brave, Opera, Vivaldi (111+) | Supported. All use the same package. |
-| Firefox (113+) | Supported through the same `manifest.json`. |
+| Firefox (128+) | Supported through the same `manifest.json`. |
 | Safari | Possible through Apple's converter; see [BROWSER_SUPPORT.md](BROWSER_SUPPORT.md). |
 
 ## Development
