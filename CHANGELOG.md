@@ -12,6 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Turn pages in the PDF reader.** The new button next to *Fit page*, or <kbd>R</kbd>, turns the page you are on a quarter to the right. A small bar then offers *Turn all pages* and *Undo*. Tabora remembers the turned pages, and highlights, notes and drawings turn with them. The PDF file itself does not change.
 - **Download a PDF with your notes in it.** A new button in the PDF reader makes a copy with your highlights, drawings and notes, for any other PDF program. You choose what goes in and the file name. Highlights and drawings become real PDF annotations, notes become comments, and pages you turned stay turned. The copy is made on your computer and checked before you get it; your own PDF does not change.
+- **Move a link to another board from its menu**, without Organize mode. The menu can also open a link in a new tab and go straight to its tags.
+
+### Changed
+
+- **Buttons you can always see.** Every link now has a small menu button (⋮), and the buttons of boards and of the current page no longer hide until you point at them. Pointing at a link no longer pushes its address and tags aside. *Settings → Layout → Always show buttons* turns this off.
 
 ### Fixed
 

@@ -65,7 +65,8 @@ const PALETTE_ACTIONS = [
 
 let paletteItems = [];
 let paletteIndex = 0;
-let palettePicking = false; // Choosing the board for "Add a link…".
+// While you choose a board: { label, placeholder, boards, run(board), fromPalette? }.
+let palettePicking = null;
 
 const paletteWords = (text) => String(text || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
@@ -116,9 +117,9 @@ function paletteBoards() {
 function paletteGroups(text) {
   const query = text.trim().toLowerCase().replace(/\s+/g, " ");
   if (palettePicking) {
-    const run = (board) => () => openLinkDialog(board.id);
-    const boards = paletteBoards().filter((board) => !board.smart).map((board) => ({ rank: query ? paletteRank(query, board.name) : 0, item: paletteBoardItem(board, run(board)) }));
-    return [["Add a link to", bestPaletteMatches(boards, 50)]];
+    const run = (board) => () => palettePicking.run(board);
+    const boards = palettePicking.boards.map((board) => ({ rank: query ? paletteRank(query, board.name) : 0, item: paletteBoardItem(board, run(board)) }));
+    return [[palettePicking.label, bestPaletteMatches(boards, 50)]];
   }
   const actions = PALETTE_ACTIONS.filter((action) => action.when?.() ?? true);
   if (!query) {
@@ -232,28 +233,43 @@ function renderPalette() {
   selectPaletteItem(0);
 }
 
-function setPalettePicking(picking) {
+function setPalettePicking(picking = null) {
   palettePicking = picking;
   paletteNodes.input.value = "";
-  paletteNodes.input.placeholder = picking ? "Which board?" : PALETTE_PLACEHOLDER;
+  paletteNodes.input.placeholder = picking ? picking.placeholder : PALETTE_PLACEHOLDER;
   renderPalette();
 }
 
 function startPaletteBoardPick() {
   const boards = paletteBoards().filter((board) => !board.smart);
-  if (boards.length > 1) { setPalettePicking(true); return; }
+  if (boards.length > 1) {
+    setPalettePicking({ label: "Add a link to", placeholder: "Which board?", boards, run: (board) => openLinkDialog(board.id), fromPalette: true });
+    return;
+  }
   paletteNodes.dialog.close();
   openLinkDialog(boards[0].id);
 }
 
-function openPalette() {
-  markHintSeen("palette");
+function openPalette(picking = null) {
+  if (!picking) markHintSeen("palette");
   closeSearch();
   closeAppearancePanel();
   hideContextMenu();
   paletteNodes.dialog.showModal();
-  setPalettePicking(false);
+  setPalettePicking(picking);
   paletteNodes.input.focus();
+}
+
+function openPaletteToMoveLink(from, link) {
+  openPalette({
+    label: "Move to",
+    placeholder: `Move “${link.title.length > 40 ? `${link.title.slice(0, 40)}…` : link.title}” to which board?`,
+    boards: paletteBoards().filter((board) => !board.smart && board.id !== from.id),
+    run: async (board) => {
+      await moveLink(link.id, from.id, board.id);
+      await refresh(`Moved to ${board.name}`);
+    }
+  });
 }
 
 function runPaletteItem(index, event) {
@@ -286,7 +302,7 @@ paletteNodes.input.addEventListener("keydown", (event) => {
   if (event.key === "ArrowDown") { event.preventDefault(); selectPaletteItem(paletteIndex + 1); }
   else if (event.key === "ArrowUp") { event.preventDefault(); selectPaletteItem(paletteIndex - 1); }
   else if (event.key === "Enter") { event.preventDefault(); if (!event.repeat) runPaletteItem(paletteIndex, event); }
-  else if (event.key === "Backspace" && palettePicking && !paletteNodes.input.value) { event.preventDefault(); setPalettePicking(false); }
+  else if (event.key === "Backspace" && palettePicking?.fromPalette && !paletteNodes.input.value) { event.preventDefault(); setPalettePicking(); }
 });
 
 const paletteRowIndex = (event) => Number(event.target.closest(".palette-row")?.dataset.index ?? -1);

@@ -4,7 +4,7 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** "Download a copy with your notes" (`reader-copy.js`, approved mockup, 2026-12-28) is merged into `main` and in the 3.8.0 changelog. Not tested in Adobe Acrobat: ask the user to open one copy there before the release. A release zip must now include `reader-copy.js`. 3.8.0 is on `main`, not published yet: the rotate button in the PDF reader, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. 3.7.0 (tags, boards that fill themselves) is the last published release. Nothing is half-built.
+**State:** Always-visible buttons (`alwaysShowButtons`, approved mockup, 2026-12-28) are merged into `main` and in the 3.8.0 changelog. The Store picture of the dashboard has to be taken again before the release. "Download a copy with your notes" (`reader-copy.js`, approved mockup, 2026-12-28) is merged into `main` and in the 3.8.0 changelog. Not tested in Adobe Acrobat: ask the user to open one copy there before the release. A release zip must now include `reader-copy.js`. 3.8.0 is on `main`, not published yet: the rotate button in the PDF reader, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. 3.7.0 (tags, boards that fill themselves) is the last published release. Nothing is half-built.
 
 **Next, in this order:**
 1. [ ] **The 3.8.0 release is on hold** (the user's choice, 2026-12-28: too little new in it). Do not tag or publish it. Add the next features to the 3.8.0 section of the changelog, and update its date, the store texts and the zip when the user asks for the release. They prefer a zip made on their PC with `git archive`; cloud sessions cannot publish.
@@ -20,7 +20,7 @@ Last updated: 2026-12-28
 
 **Features to build, in the suggested order** (the user has not picked one yet):
 1. ~~Tags and smart filters~~: built, see above.
-2. **Visible buttons:** link and board actions only appear on hover today.
+2. ~~Visible buttons~~: built, see above.
 3. ~~Download a PDF with your notes in it~~: built, see above.
 4. **Automatic backup files:** on a schedule, with an optional password.
 5. **Session timeline:** reopen windows closed earlier.
@@ -91,7 +91,7 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 ## Left to do
 
 ### Remaining proposals in ux-mockups
-- [ ] 01 · Make hidden actions visible (link and board actions only appear on hover today)
+- [x] 01 · Make hidden actions visible: one menu button per link (`linkMenuItems` in `dashboard.js`), class `always-buttons` on the page
 - [ ] 07 · Adaptive columns + density
 
 ### ux-mockups-2 (Tabora 2.0 concepts)

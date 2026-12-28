@@ -589,6 +589,27 @@ async function waitForTargets() {
     closeSearch();
     return result;
   })()`);
+  // The menu button of a link: visible without pointing at it, and it moves the link to another board.
+  const linkMenu = await client.evaluate(`(async () => {
+    const until = async (check) => { for (let i = 0; i < 100; i += 1) { if (check()) return; await new Promise((resolve) => setTimeout(resolve, 50)); } throw new Error("timed out: " + check); };
+    const target = (await addBoard(activePage().id, "Move target")).result;
+    await refresh();
+    const button = document.querySelector('.board-card:not(.is-smart) [data-link-menu]');
+    const result = { on: appState.settings.alwaysShowButtons, visible: button.offsetWidth > 0, others: document.querySelector("[data-delete-link]").offsetWidth };
+    const linkId = button.dataset.linkMenu;
+    button.click();
+    result.items = [...document.querySelectorAll("#contextMenu button")].map((item) => item.textContent.trim());
+    [...document.querySelectorAll("#contextMenu button")].find((item) => item.textContent.includes("Move to")).click();
+    result.boards = [...document.querySelectorAll("#paletteResults strong")].map((item) => item.textContent);
+    document.querySelector("#paletteResults .palette-row").click();
+    await until(() => appState.boards.find((item) => item.id === target.id).links.some((link) => link.id === linkId));
+    return result;
+  })()`);
+  assert.deepEqual(linkMenu, {
+    on: true, visible: true, others: 0,
+    items: ["Open in new tab", "Edit", "Edit tags", "Copy link", "Move to another board…", "Delete"],
+    boards: ["Move target"]
+  });
   assert.deepEqual(tagFlow.tags, ["read later", "typed only"]);
   assert.equal(tagFlow.name, "#read later");
   assert.match(tagFlow.matches, /^1 link matches now/);

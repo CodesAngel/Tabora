@@ -369,8 +369,11 @@ function createLinkRow(board, link, subtitle = "") {
 
   const actions = document.createElement("span");
   actions.className = "link-actions";
-  actions.innerHTML = `<button data-share-link title="Copy link" aria-label="Copy link"><svg class="link-action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"></circle><circle cx="6" cy="12" r="2.5"></circle><circle cx="18" cy="19" r="2.5"></circle><path d="m8.3 10.9 7.4-4.4M8.3 13.1l7.4 4.4"></path></svg></button><button data-edit-link title="Edit link" aria-label="Edit link"><svg class="link-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11-4-4L4 16v4Z"></path><path d="m13.5 6.5 4 4"></path></svg></button><button data-delete-link title="Delete link" aria-label="Delete link"><svg class="link-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"></path></svg></button>`;
+  // The menu button, or the three buttons after it: styles.css shows one or the other (Settings → Layout, Organize mode).
+  actions.innerHTML = `<button data-link-menu title="More for this link" aria-haspopup="menu" aria-controls="contextMenu" aria-expanded="false"><svg class="link-action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button><button data-share-link title="Copy link" aria-label="Copy link"><svg class="link-action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"></circle><circle cx="6" cy="12" r="2.5"></circle><circle cx="18" cy="19" r="2.5"></circle><path d="m8.3 10.9 7.4-4.4M8.3 13.1l7.4 4.4"></path></svg></button><button data-edit-link title="Edit link" aria-label="Edit link"><svg class="link-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11-4-4L4 16v4Z"></path><path d="m13.5 6.5 4 4"></path></svg></button><button data-delete-link title="Delete link" aria-label="Delete link"><svg class="link-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"></path></svg></button>`;
   for (const button of actions.querySelectorAll("button")) button.dataset.boardId = board.id;
+  actions.querySelector("[data-link-menu]").dataset.linkMenu = link.id;
+  actions.querySelector("[data-link-menu]").setAttribute("aria-label", `More for ${link.title}`);
   actions.querySelector("[data-share-link]").dataset.shareLink = link.id;
   actions.querySelector("[data-edit-link]").dataset.editLink = link.id;
   actions.querySelector("[data-delete-link]").dataset.deleteLink = link.id;
@@ -385,6 +388,7 @@ function renderToolState() {
   document.body.classList.toggle("compact-mode", appState.settings.compactMode);
   document.body.classList.toggle("hide-extra-bookmarks", appState.settings.hideExtraBookmarks);
   document.body.classList.toggle("shorten-titles", appState.settings.shortenLongTitles);
+  document.body.classList.toggle("always-buttons", appState.settings.alwaysShowButtons);
   document.body.classList.toggle("hide-bookmark-descriptions", !appState.settings.showBookmarkDescriptions);
   document.body.classList.toggle("group-tools", appState.settings.groupRightTools);
   document.querySelector("#moreToolsTool").hidden = !appState.settings.groupRightTools;
@@ -927,7 +931,7 @@ function hideContextMenu({ restoreFocus = false } = {}) {
 function showContextMenu(anchor, items) {
   hideContextMenu();
   contextMenuTrigger = anchor;
-  if (anchor.matches("[data-board-menu], [data-page-options]")) anchor.setAttribute("aria-expanded", "true");
+  if (anchor.matches("[data-board-menu], [data-page-options], [data-link-menu]")) anchor.setAttribute("aria-expanded", "true");
   nodes.contextMenu.innerHTML = "";
   for (const item of items) {
     if (item.separator) {
@@ -1141,6 +1145,34 @@ async function copySingleLink(link) {
   await copyShareText(`${link.title} | ${link.url}`, "Link copied");
 }
 
+const LINK_MENU_TAG_ICON = '<svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h8l8 8-8 8-8-8z"></path><path d="M8 8h.01"></path></svg>';
+
+// board is the one that holds the link, also when the link is shown on a self-filling board.
+function linkMenuItems(board, link) {
+  const items = [
+    // Ctrl+Shift+click: a new tab that you go to.
+    { icon: BOARD_MENU_ICONS.open, label: appState.settings.incognitoMode ? "Open privately" : "Open in new tab", action: () => openSingleLink(link, { ctrlKey: true, shiftKey: true }) },
+    { icon: PAGE_MENU_ICONS.rename, label: "Edit", action: () => openLinkDialog(board.id, link) },
+    { icon: LINK_MENU_TAG_ICON, label: link.tags?.length ? "Edit tags" : "Add tags", action: () => { openLinkDialog(board.id, link); tagField.focus(); } },
+    { icon: PAGE_MENU_ICONS.share, label: "Copy link", action: () => copySingleLink(link) }
+  ];
+  if (appState.boards.some((item) => !item.smart && item.id !== board.id)) {
+    items.push({ icon: BOARD_MENU_ICONS.move, label: "Move to another board…", action: () => openPaletteToMoveLink(board, link) });
+  }
+  items.push({ separator: true }, { icon: PAGE_MENU_ICONS.delete, label: "Delete", danger: true, action: () => confirmDeleteLink(board, link) });
+  return items;
+}
+
+async function confirmDeleteLink(board, link) {
+  const confirmed = await requestDeleteConfirmation({
+    title: "Move bookmark to Trash?",
+    prompt: `"${link.title}" goes to Trash. You can restore it for 30 days.`
+  });
+  if (!confirmed) return;
+  await deleteLink(board.id, link.id);
+  await refresh("Bookmark moved to Trash");
+}
+
 function pageMenuItems(page) {
   return [
     { icon: PAGE_MENU_ICONS.rename, label: "Rename", action: () => openPageDialog(page) },
@@ -1315,6 +1347,12 @@ nodes.boardGrid.addEventListener("click", async (event) => {
     const link = board?.links.find((item) => item.id === linkAnchor.dataset.openLink);
     if (link) await openSingleLink(link, event);
   }
+  const linkMenuButton = event.target.closest("[data-link-menu]");
+  if (linkMenuButton) {
+    const board = appState.boards.find((item) => item.id === linkMenuButton.dataset.boardId);
+    const link = board?.links.find((item) => item.id === linkMenuButton.dataset.linkMenu);
+    if (link) showContextMenu(linkMenuButton, linkMenuItems(board, link));
+  }
   if (shareLinkButton) {
     const board = appState.boards.find((item) => item.id === shareLinkButton.dataset.boardId);
     const link = board?.links.find((item) => item.id === shareLinkButton.dataset.shareLink);
@@ -1328,14 +1366,7 @@ nodes.boardGrid.addEventListener("click", async (event) => {
   if (deleteLinkButton) {
     const board = appState.boards.find((item) => item.id === deleteLinkButton.dataset.boardId);
     const link = board?.links.find((item) => item.id === deleteLinkButton.dataset.deleteLink);
-    if (!board || !link) return;
-    const confirmed = await requestDeleteConfirmation({
-      title: "Move bookmark to Trash?",
-      prompt: `"${link.title}" goes to Trash. You can restore it for 30 days.`
-    });
-    if (!confirmed) return;
-    await deleteLink(deleteLinkButton.dataset.boardId, deleteLinkButton.dataset.deleteLink);
-    await refresh("Bookmark moved to Trash");
+    if (board && link) await confirmDeleteLink(board, link);
   }
 });
 
@@ -2939,7 +2970,7 @@ nodes.recentStripList.addEventListener("click", async (event) => {
   if (link) await openSingleLink(link, event);
 });
 document.addEventListener("click", (event) => {
-  if (!event.target.closest("#contextMenu") && !event.target.closest("[data-board-menu]") && !event.target.closest("[data-page-options]")) hideContextMenu();
+  if (!event.target.closest("#contextMenu") && !event.target.closest("[data-board-menu], [data-link-menu]") && !event.target.closest("[data-page-options]")) hideContextMenu();
   if (!event.target.closest("#appearancePanel, #wallpaperTool, #deleteConfirmDialog")) closeAppearancePanel();
   if (!event.target.closest("#searchPanel") && !event.target.closest("#searchTool") && !event.target.closest("#headerSearch")) closeSearch();
 });

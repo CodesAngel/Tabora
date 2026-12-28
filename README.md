@@ -46,6 +46,7 @@
 
 - **Search in the header** across every page: titles, addresses, notes, and board and page names. Results from the current page come first, and results from other pages show which page they are on. Press <kbd>/</kbd> to start, <kbd>Enter</kbd> to open the first result, or <kbd>Shift</kbd>+<kbd>Enter</kbd> to search the web with your default search engine.
 - **Tags and boards that fill themselves.** Add tags to any bookmark, then click a tag or search for `#design` to list its links from every page. A board can also fill itself by rules, such as unread PDFs, links not opened in 3 months, or everything with one tag.
+- **A menu on every link**: open it in a new tab, edit it, add tags, copy it, move it to another board, or delete it.
 - **Command palette** with <kbd>Ctrl</kbd>+<kbd>K</kbd>: type a few letters to run any action, open a bookmark, or jump to a page or board.
 - **Recently opened** links sit in a row above your boards (you can hide it in *Settings → Layout*).
 - **Tips** point out one feature at a time, such as search, the popup or page shortcuts, and stop once you have used it or dismissed it (you can turn them off in *Settings → Layout*).
