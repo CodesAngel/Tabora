@@ -4,23 +4,35 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** 3.6.0 is on `main`. It is not tagged or published yet. 3.5.2 was skipped as a release; its notes are part of 3.6.0. Cloud sessions cannot push tags: create `v3.6.0` with the GitHub release page. No CI runs on GitHub, so run the tests by hand.
-
-The three problems noticed during the review (middle-click, web pages ending in `.pdf`, Linux and macOS paths) are fixed on `claude/vibrant-lovelace-gy7lsh`, with one more found while testing Firefox: `sourceOrigin` in `reader.js` must not contain a port, because Firefox never matches such a pattern.
+**State:** 3.6.0 is on `main`, tagged `v3.6.0` and published on GitHub with its zip (checked: same files as the tested build). It holds the command palette, restore points and all fixes since 3.5.1. 3.5.2 was skipped as a release. Nothing is half-built.
 
 **Next, in this order:**
-1. Check by hand. Scripted runs in Chromium and Firefox 162 (2026-12-28, scripts not in the repo) covered part of this:
-   - [x] Firefox: links, search, popup, dialogs, the reader (online and local PDFs), bookmark and pasted-link import, Rooms, vaults and dragging, with a real mouse and screenshots.
-   - [x] Online PDF: the browser's own question, clicked with a real mouse in Chromium and Firefox.
-   - [ ] Link health: a `#section` link passes in Chromium. Try it on your own bookmarks.
-   - [x] "Close tabs after Save All Tabs" leaves the window open with a new tab, in both browsers.
-2. [ ] Release 3.6.0: GitHub release with the zip, then the stores (pictures are in `docs/store/`).
-   Show a mockup before building any new feature. Next: a mockup for tags and smart filters.
-3. [ ] Then pick from "Left to do" below.
+1. [ ] Upload 3.6.0 to the Chrome Web Store (only the user can). The zip is on the GitHub release, the pictures are in `docs/store/`, the texts are in `CHROMEWEBSTORE.md`.
+2. [ ] Mockup for **tags and smart filters** (see the list below). Build it only after the user approves the mockup.
+3. [ ] The user runs Link health once on their own bookmarks.
 
-**Firefox rules found while testing:** call `permissions.request` before any `await` in a click handler, or Firefox refuses to ask. Firefox cannot read or open `file:` addresses at all (`canOpenLocalFiles`), so local PDFs always go through the file picker.
+**How the user wants to work:**
+- Show a mockup before building any new feature. Draw it over the real dashboard with its real styles; pictures from separate mockups have misled us before (see "Tried and dropped").
+- Explain things in simple words and short steps.
+- Merge to `main` only when the user says so.
 
-**How `.pdf` web pages are handled:** `isPdfWebPage` (`shared.js`) knows GitHub, GitLab, Bitbucket and Wikipedia file pages. For any other site the reader looks at the download and goes to the page when it is HTML. Links that already have reading progress or notes stay in the reader.
+**Features to build, in the suggested order** (the user has not picked one yet):
+1. **Tags and smart filters:** labels on any bookmark, and lists that fill themselves ("unread PDFs", "not opened in 3 months").
+2. **Visible buttons:** link and board actions only appear on hover today.
+3. **Download a PDF with your notes in it:** a copy with highlights and drawings.
+4. **Automatic backup files:** on a schedule, with an optional password.
+5. **Session timeline:** reopen windows closed earlier.
+6. **Quick capture:** save a piece of text with its link, and reminders.
+7. **Link peek:** preview a page inside Tabora. Many sites block this.
+8. **Adaptive columns and density.**
+9. Last, because they are mostly about looks: new home page, theme studio, library insights. Do these in small steps.
+
+**Good to know:**
+- Cloud sessions cannot push tags or create GitHub releases (403). Give the user a prompt for Claude Code on their PC instead; that worked for 3.6.0.
+- Firefox: call `permissions.request` before any `await` in a click handler, or it refuses to ask. It never matches a site pattern with a port (`sourceOrigin` in `reader.js`). It cannot read or open `file:` addresses at all (`canOpenLocalFiles`), so local PDFs go through the file picker.
+- Firefox can be tested in a cloud session: install `firefox` and `geckodriver` from conda-forge with micromamba, and start geckodriver with `--allow-system-access`.
+- PDF text layer: pdf.js only sets CSS variables, so the size and stretch rules in `reader.css` must stay in step with pdf.js. The smoke test checks this. Highlights made before 3.6.0 keep their old, wrong position.
+- `.pdf` web pages: `isPdfWebPage` (`shared.js`) knows GitHub, GitLab, Bitbucket and Wikipedia file pages. For other sites the reader looks at the download and goes to the page when it is HTML. Links with reading progress or notes stay in the reader.
 
 ## Where the designs live
 
@@ -114,9 +126,8 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - **Not done:** CMaps for non-embedded CJK fonts, "download with annotations" (writing them into a copy of the PDF), Firefox by hand.
 
 ### Open questions and follow-ups
-- [ ] Test by hand in **Firefox**: favicon fallback, `search.search` fallback, and the new popup.
-- [ ] Test by hand: commit a bookmark import from the onboarding card (it asks for site access).
-- [ ] Test by hand: Link health against real sites, and fetching titles during import (only tested with fake fetch results).
+- [x] Firefox 162, scripted with a real mouse (2026-12-28): links, search, popup, dialogs, reader, bookmark and pasted-link import with fetched titles, Rooms, vaults, dragging, palette, restore points.
+- [ ] Not tested: `search.search` in old Firefox, and the palette on a Mac.
 - [ ] Try the reader on a large real book (300+ pages) and on a scanned PDF (search finds no text).
 
 ### Settings window (3.5.1)
