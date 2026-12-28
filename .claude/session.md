@@ -8,7 +8,7 @@ Last updated: 2026-12-28
 
 **Next, in this order:**
 1. [ ] Upload 3.6.0 to the Chrome Web Store (only the user can). The zip is on the GitHub release, the pictures are in `docs/store/`, the texts are in `CHROMEWEBSTORE.md`.
-2. [ ] **Tags and self-filling boards** are built on `claude/dreamy-noether-jisit9` (approved mockup, 2026-12-28), under `[Unreleased]`. Not merged and not released: the user should try them first. The Store pictures and texts do not mention them yet.
+2. [ ] **Tags and self-filling boards** are built and merged into `main` (approved mockup, 2026-12-28), under `[Unreleased]`. Not released yet. The Store pictures and texts do not mention them yet.
 3. [ ] The user runs Link health once on their own bookmarks.
 
 **How the user wants to work:**
