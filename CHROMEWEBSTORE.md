@@ -1,6 +1,6 @@
 # Chrome Web Store Listing - Tabora
 
-> Last Updated: 2026-09-15
+> Last Updated: 2026-12-28
 
 ## Store Listing
 
@@ -67,8 +67,8 @@ English
 | `favicon` | permissions | Shows the icon of each saved site from the browser's local icon cache, so boards are recognizable without network requests or site access. |
 | `search` | permissions | Sends the text typed in Tabora's search box to the user's default search engine, only when the user chooses "Search the web" or presses Shift+Enter. |
 | `bookmarks` | optional_permissions | Imports browser bookmarks only after the user selects Browser bookmarks and approves access. |
-| `file:///*` | optional_host_permissions | Lets the PDF reader read a PDF the user saved from their computer, only after the user allows it the first time they open one. The file is read in the browser, never uploaded; only the page number and page count are stored. |
-| `http://*/*`, `https://*/*` | optional_host_permissions | Checks saved links and fetches title, description, and favicon metadata during user-initiated link saves or imports only after the user allows one-time optional site access in Chrome. It also lets the PDF reader download an online PDF the user saved, one website at a time, when the user allows that website. The file is not stored; only the page number and page count are. |
+| `file:///*` | optional_host_permissions | Lets the PDF reader read a PDF the user saved from their computer, only after the user allows it the first time they open one. The file is read in the browser, never uploaded; only the reading position, zoom, and the user's own highlights, notes and drawings are stored, locally. |
+| `http://*/*`, `https://*/*` | optional_host_permissions | Checks saved links and fetches title, description, and favicon metadata during user-initiated link saves or imports only after the user allows one-time optional site access in Chrome. It also lets the PDF reader download an online PDF the user saved, one website at a time, when the user allows that website. The file is not stored; only the reading position, zoom, and the user's own highlights, notes and drawings are, locally. |
 
 ## Privacy & Data Use
 
@@ -84,7 +84,7 @@ English
 | Location | No | No | Not collected | No |
 | Web history | Yes | No | Stores tab titles and addresses selected by the user | No |
 | User activity | Yes | No | Stores recently opened Tabora links and preferences locally | No |
-| Website content | Yes | No | Stores bookmark titles, notes, addresses, and optional metadata locally | No |
+| Website content | Yes | No | Stores bookmark titles, notes, addresses, optional metadata, and PDF highlights, notes, drawings and reading position locally | No |
 
 The optional broken-link checker and link-detail fetching send standard HTTP requests directly from the browser to the specific websites selected by the user. Tabora does not operate an intermediary server and does not transmit the user's workspace to Tabora or analytics services.
 
@@ -96,7 +96,7 @@ The optional broken-link checker and link-detail fetching send standard HTTP req
 
 ## Privacy Policy
 
-**Privacy Policy URL:** TODO before submission
+**Privacy Policy URL:** https://github.com/CodesAngel/Tabora#privacy
 
 ## Distribution
 
@@ -114,9 +114,9 @@ Tabora's Manifest V3 package is compatible with Chrome, Microsoft Edge, Brave, O
 
 **Contact Email:** mehmoodulhaq1040@gmail.com
 
-**Support URL / Email:** TODO before submission
+**Support URL / Email:** https://github.com/CodesAngel/Tabora/issues
 
-**Homepage URL:** TODO before submission
+**Homepage URL:** https://github.com/CodesAngel/Tabora
 
 ## Version History
 
@@ -138,7 +138,7 @@ Tabora's Manifest V3 package is compatible with Chrome, Microsoft Edge, Brave, O
 
 - Uploaded wallpapers remain local to the browser profile and are not included in JSON workspace exports.
 - The link checker cannot run unless the user grants optional access to saved HTTP and HTTPS addresses.
-- Store graphics, publisher details, support details, and a public privacy policy URL must be completed before submission.
+- Store graphics must be completed before submission.
 
 ### Rejection History
 

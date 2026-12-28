@@ -140,7 +140,9 @@ In the PDF reader:
 Tabora has no account, no server and no analytics.
 
 - Your pages, boards, links and settings are stored only in this browser profile.
-- Tabora contacts a website only when you save it (to fetch its title and icon) or run the link health check, and only after you grant optional site access. These requests send no cookies.
+- Your PDF reading position, highlights, notes and drawings are stored there too. The PDF files are not.
+- Tabora contacts a website only after you grant optional site access: to fetch the title and icon of a link you save, to run the link health check, or to download an online PDF you open in the reader. The first two send no cookies. A PDF download sends your cookies for that site, so PDFs behind a sign-in open.
+- "Search the web" hands what you typed to your browser's default search engine.
 - Exports, backups and shared files stay on your device until you choose to share them.
 
 ### Permissions
