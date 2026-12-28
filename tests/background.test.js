@@ -53,11 +53,11 @@ test("background records opened links only for its own extension's messages", ()
 
 test("background finishes the save of a closing PDF tab", async () => {
   const listeners = loadBackground();
-  const message = { type: "tabora:save-reader-work", linkId: "link-1", changes: { pins: { set: [], remove: ["p"] } }, progress: { page: 3, pages: 9, zoom: 0 } };
+  const message = { type: "tabora:save-reader-work", linkId: "link-1", changes: { pins: { set: [], remove: ["p"] } }, progress: { page: 3, pages: 9, zoom: 0, turn: { all: 1 } } };
   assert.equal(listeners.message(message, { id: "someone-else" }, () => {}), undefined);
   const response = await new Promise((resolve) => assert.equal(listeners.message(message, { id: "tabora-test" }, resolve), true));
   assert.equal(response.saved, true);
-  assert.deepEqual(listeners.work, [["link-1", message.changes], ["link-1", 3, 9, 0]]);
+  assert.deepEqual(listeners.work, [["link-1", message.changes], ["link-1", 3, 9, 0, { all: 1 }]]);
 });
 
 test("background starts with Firefox's browser namespace", () => {

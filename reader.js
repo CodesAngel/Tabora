@@ -1,4 +1,4 @@
-/* global TABORA_HIGHLIGHT_COLORS, TABORA_PEN_COLORS, TABORA_MAX_STROKES, TABORA_MAX_PINS, annotationChanges, updateLinkAnnotations, makeId, taboraApi, getTaboraState, setLinkPdfProgress, linkOpenUrl, isLocalPdfUrl, isPdfUrl, canOpenLocalFiles, cleanPdfPage, cleanPdfPageCount, cleanPdfZoom */
+/* global TABORA_HIGHLIGHT_COLORS, TABORA_PEN_COLORS, TABORA_MAX_STROKES, TABORA_MAX_PINS, annotationChanges, updateLinkAnnotations, makeId, taboraApi, getTaboraState, setLinkPdfProgress, linkOpenUrl, isLocalPdfUrl, isPdfUrl, canOpenLocalFiles, cleanPdfPage, cleanPdfPageCount, cleanPdfZoom, pdfTurnList, pdfTurnFromList, sameValue */
 "use strict";
 
 // Tabora's own PDF reader. It draws the pages itself (pdf.js), so it knows which page you are on
@@ -19,6 +19,7 @@ const NOTES_SAVE_DELAY_MS = 600;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const SIDEBAR_KEY = "taboraReaderSidebar";
 const SAVE_DELAY_MS = 500;
+const TURN_BAR_MS = 6000;
 const PAGE_TOP_OFFSET = 12;
 const PAGE_LINE_OFFSET = 40;
 
@@ -36,6 +37,11 @@ const nodes = {
   fitWidth: byId("fitWidth"),
   openInBrowser: byId("openInBrowser"),
   fitPage: byId("fitPage"),
+  turnPage: byId("turnPage"),
+  turnBar: byId("turnBar"),
+  turnLabel: byId("turnLabel"),
+  turnAll: byId("turnAll"),
+  turnUndo: byId("turnUndo"),
   penToggle: byId("penToggle"),
   noteToggle: byId("noteToggle"),
   tabNotes: byId("tabNotes"),
@@ -81,7 +87,10 @@ let link = null;
 let settings = null;
 let pageCount = 0;
 let currentPage = 1;
+// The page sizes as they are in the file, and how many quarter turns to the right you gave each page.
 let sizes = [];
+let turns = [];
+let savedTurn = null;
 let boxes = [];
 let tops = [];
 let fitMode = true;
@@ -114,7 +123,35 @@ let revealPending = false;
 const rendered = new Map();
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const sizeOf = (index) => sizes[index] || sizes[0];
+const fileSizeOf = (index) => sizes[index] || sizes[0];
+// The size on screen, before zoom: a page on its side swaps width and height.
+const sizeOf = (index) => {
+  const size = fileSizeOf(index);
+  return turns[index] % 2 ? { w: size.h, h: size.w } : size;
+};
+const turnedViewport = (page, index, zoom) => page.getViewport({ scale: zoom, rotation: (page.rotate + 90 * (turns[index] || 0)) % 360 });
+
+// Notes are stored for the page as it is in the file, in fractions of that width, so turning a page never changes them.
+// These two translate a point to and from the page on screen, in fractions of the width on screen.
+function toScreen(index, x, y) {
+  const turn = turns[index] || 0;
+  const { w, h } = fileSizeOf(index);
+  const tall = h / w;
+  const [u, v] = [[x, y], [tall - y, x], [1 - x, tall - y], [y, 1 - x]][turn];
+  const width = turn % 2 ? tall : 1;
+  return [u / width, v / width];
+}
+
+function toFile(index, u, v) {
+  const turn = turns[index] || 0;
+  const { w, h } = fileSizeOf(index);
+  const tall = h / w;
+  const width = turn % 2 ? tall : 1;
+  const [x, y] = [u * width, v * width];
+  return [[x, y], [y, tall - x], [1 - x, tall - y], [1 - y, x]][turn];
+}
+
+const roundUnit = (value) => Math.round(value * 10000) / 10000;
 
 function hidePrompt() {
   nodes.prompt.hidden = true;
@@ -344,6 +381,9 @@ async function openDocument(data) {
   const first = (await doc.getPage(1)).getViewport({ scale: 1 });
   sizes = Array.from({ length: pageCount }, () => null);
   sizes[0] = { w: first.width, h: first.height };
+  savedTurn = link.pdf?.turn || null;
+  turns = pdfTurnList(savedTurn, pageCount);
+  hideTurnBar();
 
   boxes = Array.from({ length: pageCount }, (_, index) => {
     const box = document.createElement("div");
@@ -436,9 +476,9 @@ function layout() {
   const anchorRatio = tops.length ? (nodes.scroll.scrollTop - anchorTop) / anchorHeight : 0;
 
   if (fitMode) {
-    let fitted = Math.min(nodes.scroll.clientWidth - 32, MAX_FIT_WIDTH) / sizes[0].w;
+    let fitted = Math.min(nodes.scroll.clientWidth - 32, MAX_FIT_WIDTH) / sizeOf(0).w;
     // "Fit page" also has to fit the height, so a whole page is on screen.
-    if (fitKind === "page") fitted = Math.min(fitted, (nodes.scroll.clientHeight - 70) / sizes[0].h);
+    if (fitKind === "page") fitted = Math.min(fitted, (nodes.scroll.clientHeight - 70) / sizeOf(0).h);
     scale = clamp(fitted, 0.3, 3);
   }
   boxes.forEach((box, index) => {
@@ -446,7 +486,7 @@ function layout() {
     box.style.width = `${Math.round(size.w * scale)}px`;
     box.style.height = `${Math.round(size.h * scale)}px`;
     box.style.setProperty("--w", box.style.width);
-    pageNotes[index]?.ink.setAttribute("viewBox", `0 0 1 ${size.h / size.w}`);
+    placeNoteLayers(index);
   });
   updateTops();
   nodes.zoomLabel.textContent = `${Math.round(scale * 100)}%`;
@@ -514,14 +554,14 @@ async function renderPage(index) {
   try {
     const page = await pdfDoc.getPage(index + 1);
     if (entry.cancelled) return;
-    const base = page.getViewport({ scale: 1 });
+    const base = turnedViewport(page, index, 1);
     // Draw at the real screen resolution (the browser's zoom raises it), and at least twice the size when the page is small on screen.
     const screen = window.devicePixelRatio || 1;
     const density = clamp(scale < 2 ? Math.max(screen, MIN_RENDER_DENSITY) : screen, 1, MAX_RENDER_DENSITY);
     let ratio = scale * density;
     const pixels = base.width * base.height * ratio * ratio;
     if (pixels > MAX_CANVAS_PIXELS) ratio *= Math.sqrt(MAX_CANVAS_PIXELS / pixels);
-    const viewport = page.getViewport({ scale: ratio });
+    const viewport = turnedViewport(page, index, ratio);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.floor(viewport.width));
     canvas.height = Math.max(1, Math.floor(viewport.height));
@@ -532,7 +572,7 @@ async function renderPage(index) {
     if (entry.cancelled) { canvas.width = 0; return; }
     boxes[index]?.querySelector("canvas")?.remove();
     boxes[index]?.prepend(canvas);
-    void addTextLayer(page, index, entry, canvas);
+    void addTextLayer(page, index, entry);
   } catch (error) {
     if (error?.name !== "RenderingCancelledException") console.error("Could not draw page", index + 1, error);
     if (rendered.get(index) === entry) rendered.delete(index);
@@ -552,17 +592,15 @@ function unrender(index) {
   if (canvas) { canvas.width = 0; canvas.remove(); }
 }
 
-async function addTextLayer(page, index, entry, canvas) {
+async function addTextLayer(page, index, entry) {
   try {
     const container = document.createElement("div");
     container.className = "textLayer";
     container.style.setProperty("--scale-factor", String(entry.scale));
-    container.style.width = canvas.style.width;
-    container.style.height = canvas.style.height;
     const layer = new pdfjs.TextLayer({
       textContentSource: page.streamTextContent(),
       container,
-      viewport: page.getViewport({ scale: entry.scale })
+      viewport: turnedViewport(page, index, entry.scale)
     });
     await layer.render();
     if (entry.cancelled) return;
@@ -749,10 +787,14 @@ const canSave = () => Boolean(link && pdfDoc) && !settings?.incognitoMode;
 function unsavedProgress() {
   const page = currentPage > 1 ? currentPage : 0;
   const zoom = fitMode ? 0 : cleanPdfZoom(scale * 100);
-  return page === savedPage && pageCount === savedPages && zoom === savedZoom ? null : { page, pages: pageCount, zoom };
+  const turn = pdfTurnFromList(turns);
+  // Only sent when it changed here, so another tab with the same PDF does not undo it.
+  const turned = !sameValue(turn, savedTurn);
+  return page === savedPage && pageCount === savedPages && zoom === savedZoom && !turned ? null : { page, pages: pageCount, zoom, ...(turned ? { turn } : {}) };
 }
 
-function markProgressSaved({ page, pages, zoom }) {
+function markProgressSaved({ page, pages, zoom, turn }) {
+  if (turn !== undefined) savedTurn = turn;
   savedPage = page;
   savedPages = pages;
   savedZoom = zoom;
@@ -783,7 +825,7 @@ async function flushSave() {
   const progress = unsavedProgress();
   if (!progress) return;
   try {
-    await setLinkPdfProgress(link.id, progress.page, progress.pages, progress.zoom);
+    await setLinkPdfProgress(link.id, progress.page, progress.pages, progress.zoom, progress.turn);
     markProgressSaved(progress);
   } catch (error) {
     console.error("Could not save the reading position", error);
@@ -812,6 +854,108 @@ function fitToPage() {
   fitKind = "page";
   layout();
   scheduleSave();
+}
+
+// ---- Turning pages ----
+
+// What the small bar is about: the page, how often it was turned, and the turns before each step, for Undo.
+let turning = null;
+let turnTimer = 0;
+
+function applyTurns(next) {
+  const changed = turns.flatMap((turn, index) => (turn === next[index] ? [] : [index]));
+  if (!changed.length) return;
+  turns = next;
+  getSelection().removeAllRanges();
+  hideMarkBar();
+  closePinEditor();
+  for (const index of changed) {
+    unrender(index);
+    redrawNotes(index);
+    const drawn = thumbsDrawn.has(index);
+    dropThumb(index);
+    const image = thumbButtons[index]?.firstElementChild;
+    if (image) image.style.aspectRatio = `${sizeOf(index).w} / ${sizeOf(index).h}`;
+    if (drawn) void renderThumb(index);
+  }
+  layout();
+  goToPage(turning?.page || currentPage);
+  scheduleSave();
+}
+
+function showTurnBar(text, { all = false } = {}) {
+  nodes.turnLabel.textContent = text;
+  nodes.turnAll.hidden = !all || pageCount < 2;
+  nodes.turnBar.hidden = false;
+  placeTurnBar();
+  hideTurnBarLater();
+}
+
+// In the middle of the pages, but always whole on screen.
+function placeTurnBar() {
+  if (nodes.turnBar.hidden) return;
+  const half = nodes.turnBar.offsetWidth / 2 + 8;
+  const middle = nodes.scroll.getBoundingClientRect().left + nodes.scroll.clientWidth / 2;
+  nodes.turnBar.style.left = `${Math.max(half, Math.min(window.innerWidth - half, middle))}px`;
+}
+
+function hideTurnBar() {
+  clearTimeout(turnTimer);
+  nodes.turnBar.hidden = true;
+  turning = null;
+}
+
+function hideTurnBarLater() {
+  clearTimeout(turnTimer);
+  turnTimer = setTimeout(hideTurnBar, TURN_BAR_MS);
+}
+
+// One quarter to the right. While the bar is up, more clicks keep turning the same page,
+// even when another page now fills more of the screen.
+function turnPage() {
+  if (!pdfDoc || !boxes.length || opening || drawing) return;
+  if (!turning?.count) turning = { page: currentPage, count: 0, steps: [] };
+  turning.steps.push({ turns, count: turning.count });
+  turning.count += 1;
+  const index = turning.page - 1;
+  applyTurns(turns.map((turn, at) => (at === index ? (turn + 1) % 4 : turn)));
+  showTurnBar(`Page ${turning.page} turned`, { all: true });
+}
+
+// Every other page gets the turns this one just got.
+function turnAllPages() {
+  if (!turning?.count) return;
+  const { page, count, steps } = turning;
+  steps.push({ turns, count });
+  turning.count = 0;
+  applyTurns(turns.map((turn, at) => (at === page - 1 ? turn : (turn + count) % 4)));
+  showTurnBar("All pages turned");
+}
+
+function undoTurn() {
+  const step = turning?.steps.pop();
+  if (!step) return;
+  turning.count = step.count;
+  applyTurns(step.turns);
+  if (turning.steps.length) showTurnBar(`Page ${turning.page} turned`, { all: true });
+  else hideTurnBar();
+}
+
+nodes.turnPage.addEventListener("click", turnPage);
+nodes.turnAll.addEventListener("click", turnAllPages);
+nodes.turnUndo.addEventListener("click", undoTurn);
+// The bar stays while you point at it or have it focused.
+nodes.turnBar.addEventListener("pointerenter", () => clearTimeout(turnTimer));
+nodes.turnBar.addEventListener("focusin", () => clearTimeout(turnTimer));
+nodes.turnBar.addEventListener("pointerleave", hideTurnBarLater);
+nodes.turnBar.addEventListener("focusout", hideTurnBarLater);
+// Moving on in the PDF ends it, so the next turn is for the page you are then on.
+for (const type of ["wheel", "pointerdown", "touchstart", "keydown"]) {
+  document.addEventListener(type, (event) => {
+    if (!turning || event.target.closest?.("#turnBar, #turnPage")) return;
+    if (type === "keydown" && ["r", "Shift", "Control", "Alt", "Meta", "Tab"].includes(event.key.length === 1 ? event.key.toLowerCase() : event.key)) return;
+    hideTurnBar();
+  }, { passive: true, capture: true });
 }
 
 // ---- Page previews and contents ----
@@ -851,17 +995,18 @@ async function renderThumb(index) {
   const doc = pdfDoc;
   if (!doc || thumbsDrawn.has(index)) return;
   thumbsDrawn.add(index);
+  const turn = turns[index];
   try {
     const page = await doc.getPage(index + 1);
-    if (doc !== pdfDoc || !thumbsDrawn.has(index)) return;
-    const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: (THUMB_WIDTH / base.width) * clamp(window.devicePixelRatio || 1, 1, 2) });
+    if (doc !== pdfDoc || !thumbsDrawn.has(index) || turns[index] !== turn) return;
+    const base = turnedViewport(page, index, 1);
+    const viewport = turnedViewport(page, index, (THUMB_WIDTH / base.width) * clamp(window.devicePixelRatio || 1, 1, 2));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.floor(viewport.width));
     canvas.height = Math.max(1, Math.floor(viewport.height));
     await page.render({ canvas, viewport }).promise;
     const image = thumbButtons[index]?.firstElementChild;
-    if (doc !== pdfDoc || !image || !thumbsDrawn.has(index)) return;
+    if (doc !== pdfDoc || !image || !thumbsDrawn.has(index) || turns[index] !== turn) return;
     image.style.aspectRatio = `${base.width} / ${base.height}`;
     image.replaceChildren(canvas);
   } catch (error) {
@@ -1065,6 +1210,23 @@ function createPageNotes(index) {
   return [marks, ink, pins, surface];
 }
 
+// Highlights and drawings are laid out for the page as it is in the file, and the whole layer is turned with the page.
+function placeNoteLayers(index) {
+  const layer = pageNotes[index];
+  if (!layer) return;
+  const size = fileSizeOf(index);
+  const width = Math.round(size.w * scale);
+  const height = Math.round(size.h * scale);
+  const transform = ["", `translate(${height}px, 0) rotate(90deg)`, `translate(${width}px, ${height}px) rotate(180deg)`, `translate(0, ${width}px) rotate(270deg)`][turns[index] || 0];
+  for (const node of [layer.marks, layer.ink]) {
+    node.style.width = `${width}px`;
+    node.style.height = `${height}px`;
+    node.style.transform = transform;
+  }
+  layer.marks.style.setProperty("--w", `${width}px`);
+  layer.ink.setAttribute("viewBox", `0 0 1 ${size.h / size.w}`);
+}
+
 function loadNotes() {
   const saved = link?.annotations;
   notes = {
@@ -1111,7 +1273,10 @@ function pinButton(pin) {
   button.type = "button";
   button.className = "pin";
   button.dataset.id = pin.id;
-  button.style.cssText = `left: calc(var(--w) * ${pin.x}); top: calc(var(--w) * ${pin.y});`;
+  // A note stays upright; keep it on the page when its corner lands on an edge.
+  const [x, y] = toScreen(pin.page - 1, pin.x, pin.y);
+  const size = sizeOf(pin.page - 1);
+  button.style.cssText = `left: calc(var(--w) * ${clamp(x, 0, 0.97)}); top: calc(var(--w) * ${clamp(y, 0, Math.max(0, size.h / size.w - 0.03))});`;
   button.title = pin.text.slice(0, 120);
   button.setAttribute("aria-label", `Note: ${pin.text.slice(0, 60)}`);
   button.addEventListener("click", (event) => { event.stopPropagation(); openPinEditor(pin, button); });
@@ -1192,7 +1357,11 @@ function selectionByPage() {
     const unique = mine.filter((rect, at) => !mine.some((other, otherAt) => otherAt !== at
       && other.left <= rect.left + 0.5 && other.right >= rect.right - 0.5 && other.top <= rect.top + 0.5 && other.bottom >= rect.bottom - 0.5
       && (other.width > rect.width + 0.5 || other.height > rect.height + 0.5 || otherAt < at)));
-    if (unique.length) byPage.set(index + 1, unique.map((rect) => [(rect.left - box.left) / box.width, (rect.top - box.top) / box.width, rect.width / box.width, rect.height / box.width]));
+    if (unique.length) byPage.set(index + 1, unique.map((rect) => {
+      const [ax, ay] = toFile(index, (rect.left - box.left) / box.width, (rect.top - box.top) / box.width);
+      const [bx, by] = toFile(index, (rect.right - box.left) / box.width, (rect.bottom - box.top) / box.width);
+      return [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)];
+    }));
   }
   return byPage.size ? { byPage, text: selection.toString(), last: all.at(-1) } : null;
 }
@@ -1244,8 +1413,7 @@ function highlightAt(box, clientX, clientY) {
   const index = boxes.indexOf(box);
   if (index < 0) return null;
   const rect = box.getBoundingClientRect();
-  const x = (clientX - rect.left) / rect.width;
-  const y = (clientY - rect.top) / rect.width;
+  const [x, y] = toFile(index, (clientX - rect.left) / rect.width, (clientY - rect.top) / rect.width);
   return notes.highlights.find((item) => item.page === index + 1 && item.rects.some(([rx, ry, rw, rh]) => x >= rx && x <= rx + rw && y >= ry && y <= ry + rh)) || null;
 }
 
@@ -1308,11 +1476,10 @@ function setEraser(on) {
   nodes.penEraser.setAttribute("aria-pressed", String(on));
 }
 
-function pagePoint(event, rect) {
-  return [
-    Math.round(clamp((event.clientX - rect.left) / rect.width, 0, 1) * 10000) / 10000,
-    Math.round(clamp((event.clientY - rect.top) / rect.width, 0, rect.height / rect.width) * 10000) / 10000
-  ];
+function pagePoint(event, rect, index) {
+  const x = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+  const y = clamp((event.clientY - rect.top) / rect.width, 0, rect.height / rect.width);
+  return toFile(index, x, y).map(roundUnit);
 }
 
 function strokeNear(stroke, x, y, reach) {
@@ -1332,7 +1499,7 @@ function strokeNear(stroke, x, y, reach) {
 }
 
 function eraseAt(event) {
-  const [x, y] = pagePoint(event, drawing.rect);
+  const [x, y] = pagePoint(event, drawing.rect, drawing.index);
   const hit = notes.strokes.filter((stroke) => stroke.page === drawing.index + 1 && strokeNear(stroke, x, y, Math.max(0.012, stroke.size * 1.5)));
   if (!hit.length) return;
   notes.strokes = notes.strokes.filter((stroke) => !hit.includes(stroke));
@@ -1353,7 +1520,7 @@ nodes.pages.addEventListener("pointerdown", (event) => {
   drawing = { index, rect, pointerId: event.pointerId, erasing: eraser, erased: [], stroke: null, path: null };
   if (drawing.erasing) { eraseAt(event); return; }
   if (notes.strokes.length >= TABORA_MAX_STROKES) { drawing = null; return; }
-  const [x, y] = pagePoint(event, rect);
+  const [x, y] = pagePoint(event, rect, index);
   drawing.stroke = { id: makeId("s"), page: index + 1, color: penColor, size: PEN_SIZES[penSize], points: [x, y] };
   drawing.path = inkPath(drawing.stroke);
   pageNotes[index].ink.append(drawing.path);
@@ -1362,7 +1529,7 @@ nodes.pages.addEventListener("pointermove", (event) => {
   if (!drawing || event.pointerId !== drawing.pointerId) return;
   if (drawing.erasing) { eraseAt(event); return; }
   const points = drawing.stroke.points;
-  const [x, y] = pagePoint(event, drawing.rect);
+  const [x, y] = pagePoint(event, drawing.rect, drawing.index);
   if (Math.hypot(x - points.at(-2), y - points.at(-1)) < 0.0015 || points.length >= 3900 * 2) return;
   points.push(x, y);
   drawing.path.setAttribute("d", strokePath(points));
@@ -1424,13 +1591,10 @@ function placePin(event) {
   const index = boxes.indexOf(box);
   if (index < 0 || notes.pins.length >= TABORA_MAX_PINS) return;
   const rect = box.getBoundingClientRect();
-  const pin = {
-    id: makeId("p"),
-    page: index + 1,
-    x: Math.round(clamp((event.clientX - rect.left) / rect.width, 0, 0.97) * 10000) / 10000,
-    y: Math.round(clamp((event.clientY - rect.top) / rect.width, 0, rect.height / rect.width - 0.03) * 10000) / 10000,
-    text: ""
-  };
+  const [x, y] = toFile(index,
+    clamp((event.clientX - rect.left) / rect.width, 0, 0.97),
+    clamp((event.clientY - rect.top) / rect.width, 0, rect.height / rect.width - 0.03)).map(roundUnit);
+  const pin = { id: makeId("p"), page: index + 1, x, y, text: "" };
   notes.pins.push(pin);
   pushUndo({ type: "addPin", id: pin.id });
   redrawNotes(index);
@@ -1554,11 +1718,16 @@ function noteRow(entry) {
 
 function renderNotesList() {
   const entries = [];
-  for (const item of notes.highlights) entries.push({ kind: "highlight", page: item.page, y: item.rects[0][1], item });
-  for (const item of notes.pins) entries.push({ kind: "pin", page: item.page, y: item.y, item });
+  // How far down the page on screen a point is.
+  const down = (page, x, y) => toScreen(page - 1, x, y)[1];
+  for (const item of notes.highlights) {
+    const [x, y, w, h] = item.rects[0];
+    entries.push({ kind: "highlight", page: item.page, y: Math.min(down(item.page, x, y), down(item.page, x + w, y + h)), item });
+  }
+  for (const item of notes.pins) entries.push({ kind: "pin", page: item.page, y: down(item.page, item.x, item.y), item });
   const drawn = new Map();
   for (const stroke of notes.strokes) drawn.set(stroke.page, [...(drawn.get(stroke.page) || []), stroke]);
-  for (const [page, list] of drawn) entries.push({ kind: "drawing", page, y: Math.min(...list.map((stroke) => stroke.points[1])), list });
+  for (const [page, list] of drawn) entries.push({ kind: "drawing", page, y: Math.min(...list.map((stroke) => down(page, stroke.points[0], stroke.points[1]))), list });
   entries.sort((a, b) => a.page - b.page || a.y - b.y);
   if (!entries.length) {
     const hint = document.createElement("p");
@@ -1623,11 +1792,12 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "+" || event.key === "=") zoomBy(1);
   else if (event.key === "-") zoomBy(-1);
   else if (event.key === "0") fitToWidth();
+  else if (event.key.toLowerCase() === "r" && !event.shiftKey && !event.repeat) turnPage();
 });
 // Also fires when a background tab is first shown and gets its real size.
 new ResizeObserver(() => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (fitMode || !tops.length) layout(); else syncRendering(); }, 100);
+  resizeTimer = setTimeout(() => { placeTurnBar(); if (fitMode || !tops.length) layout(); else syncRendering(); }, 100);
 }).observe(nodes.scroll);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") void saveWhenHidden();

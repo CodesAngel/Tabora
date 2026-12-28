@@ -30,6 +30,7 @@
         <div class="reader-right">
           <button id="fitWidth" class="reader-icon-button" type="button" aria-label="Fit width" title="Fit the page width (0)"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg></button>
           <button id="fitPage" class="reader-icon-button" type="button" aria-label="Fit page" title="Fit a whole page on screen"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4H5a1 1 0 0 0-1 1v3M16 4h3a1 1 0 0 1 1 1v3M8 20H5a1 1 0 0 1-1-1v-3M16 20h3a1 1 0 0 0 1-1v-3"/><rect x="9" y="8" width="6" height="8" rx="1"/></svg></button>
+          <button id="turnPage" class="reader-icon-button" type="button" aria-label="Turn this page" title="Turn this page to the right (R)"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12a7 7 0 1 1-2.3-5.2"/><path d="M19 3.5v4.2h-4.2"/></svg></button>
           <button id="searchToggle" class="reader-icon-button" type="button" aria-label="Search in this PDF" title="Search in this PDF (Ctrl+F)"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg></button>
           <button id="penToggle" class="reader-icon-button" type="button" aria-pressed="false" aria-label="Pen" title="Draw on the page"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/><path d="m14 7 3 3"/></svg></button>
           <button id="noteToggle" class="reader-icon-button" type="button" aria-pressed="false" aria-label="Add a note" title="Add a note: click this, then click the page"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8 9h8M8 13h4"/></svg></button>
@@ -68,6 +69,11 @@
       <button class="mark-color mark-pink" type="button" data-mark-color="pink" aria-label="Pink highlight" title="Pink"></button>
       <button class="mark-color mark-blue" type="button" data-mark-color="blue" aria-label="Blue highlight" title="Blue"></button>
       <button id="markRemove" class="mark-remove" type="button" hidden>Remove</button>
+    </div>
+    <div id="turnBar" class="mark-bar turn-bar" hidden role="group" aria-label="Turned pages">
+      <span id="turnLabel" role="status"></span>
+      <button id="turnAll" class="reader-button reader-text-button" type="button" title="Give every other page the same turn">Turn all pages</button>
+      <button id="turnUndo" class="reader-button reader-text-button" type="button">Undo</button>
     </div>
     <div id="pinEditor" class="pin-editor" hidden role="dialog" aria-label="Note">
       <textarea id="pinText" maxlength="2000" rows="5" placeholder="Write a note" aria-label="Note text"></textarea>

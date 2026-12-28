@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Turn pages in the PDF reader.** The new button next to *Fit page*, or <kbd>R</kbd>, turns the page you are on a quarter to the right. A small bar then offers *Turn all pages* and *Undo*. Tabora remembers the turned pages, and highlights, notes and drawings turn with them. The PDF file itself does not change.
+
+### Fixed
+
+- **Selecting text on PDF pages with a rotation set in the file.** The selectable text did not turn with such pages, so selections and search marks were in the wrong place. Highlights made on those pages before this fix keep their old position.
+
 ## [3.7.0] - 2026-12-28
 
 ### Added

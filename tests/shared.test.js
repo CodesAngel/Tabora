@@ -35,7 +35,7 @@ const navigator = {
 
 const context = vm.createContext({ chrome, navigator, console, structuredClone, URL, setTimeout, clearTimeout });
 const source = `${fs.readFileSync("shared.js", "utf8")}
-globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, annotationChanges, updateLinkAnnotations, moveLink, deletePage, setSetting, saveCurrentWindowAsBoard, recordLinkOpened, createRestorePoint, ensureDailyRestorePoint, listRestorePoints, restoreFromPoint, removeLockedPageFromRestorePoints, updateTaboraState, cleanTags, cleanSmart, allTags, boardLinkEntries, recordLinksOpened, boardMatches };`;
+globalThis.tabora = { createDefaultState, getTaboraState, saveTaboraState, addBoard, addLink, updateLink, customizeBoard, deleteBoard, undoLastAction, createTaboraBoardPackage, createTaboraPagePackage, parseTaboraPackage, importTaboraPackage, addPage, ensureQuickSaveBoard, revertOrganizeChanges, parseTaboraBackup, restoreTaboraBackup, importLinkGroups, deleteLink, restoreTrashItem, deleteTrashItem, safeFavIconUrl, normalizeState, TABORA_TRASH_RETENTION_MS, categorizeLink, formatRelativeTime, timestampFromId, normalizeUrl, linkOpenUrl, defaultLinkTitle, getDomain, setLinkPdfProgress, linkSubtitle, pdfProgressPercent, cleanPdfInfo, cleanAnnotations, annotationChanges, updateLinkAnnotations, moveLink, deletePage, setSetting, saveCurrentWindowAsBoard, recordLinkOpened, createRestorePoint, ensureDailyRestorePoint, listRestorePoints, restoreFromPoint, removeLockedPageFromRestorePoints, updateTaboraState, cleanTags, cleanSmart, allTags, boardLinkEntries, recordLinksOpened, boardMatches, cleanPdfTurn, pdfTurnList, pdfTurnFromList };`;
 vm.runInContext(source, context);
 
 (async () => {
@@ -503,6 +503,25 @@ vm.runInContext(source, context);
   }
   assert.equal((await api.listRestorePoints()).length, 10);
   assert.equal(Object.keys(storage).filter((key) => key.startsWith("taboraRestorePoint:")).length, 10);
+
+  // Turned PDF pages.
+  assert.equal(api.cleanPdfTurn({ all: 4, pages: { 0: 1, "-1": 1, x: 1, 3: 9, 5: "1" } }), null);
+  assert.deepEqual(plain(api.cleanPdfTurn({ all: 1, pages: { 2: 1, 3: 0, 4: 2 } })), { all: 1, pages: { 3: 0, 4: 2 } });
+  assert.deepEqual(plain(api.pdfTurnList({ all: 1, pages: { 2: 0, 99: 3 } }, 3)), [1, 0, 1]);
+  assert.deepEqual(plain(api.pdfTurnFromList([0, 0, 3, 0])), { pages: { 3: 3 } });
+  assert.deepEqual(plain(api.pdfTurnFromList(Array(600).fill(1))), { all: 1 });
+  assert.equal(api.pdfTurnFromList([0, 0]), null);
+  for (const list of [[1, 2, 3, 0], [2, 2, 0], [1]]) assert.deepEqual(plain(api.pdfTurnList(api.pdfTurnFromList(list), list.length)), list);
+  const turnBoard = (await api.addBoard("home", "Turned")).result;
+  const turnLink = (await api.addLink(turnBoard.id, { url: "https://turn.example/scan.pdf" })).result;
+  const turnNow = async () => plain((await boardNow(turnBoard.id)).links[0].pdf.turn ?? null);
+  await api.setLinkPdfProgress(turnLink.id, 2, 9, 0, { pages: { 2: 1 } });
+  await api.setLinkPdfProgress(turnLink.id, 5, 9, 150);
+  assert.deepEqual(await turnNow(), { pages: { 2: 1 } }, "saving only the page keeps the turned pages");
+  await api.updateLink(turnBoard.id, turnLink.id, { url: turnLink.url, title: "Scan", pdfPage: 3 });
+  assert.deepEqual(await turnNow(), { pages: { 2: 1 } }, "editing the link keeps the turned pages");
+  await api.setLinkPdfProgress(turnLink.id, 5, 9, 150, null);
+  assert.equal(await turnNow(), null);
 
   // Tags are cleaned the same way everywhere.
   assert.deepEqual(plain(api.cleanTags(["#Design", " design ", "Read   Later", "", 5, "a,b"])), ["design", "read later", "a b"]);

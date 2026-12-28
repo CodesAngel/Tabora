@@ -245,7 +245,7 @@ function normalizeState(value) {
     else delete board.smart;
     for (const link of board.links) {
       link.health = link.health && typeof link.health === "object" ? link.health : null;
-      const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(link.pdf?.page, link.pdf?.pages, link.pdf?.zoom) : null;
+      const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(link.pdf?.page, link.pdf?.pages, link.pdf?.zoom, link.pdf?.turn) : null;
       if (pdfInfo) link.pdf = pdfInfo;
       else delete link.pdf;
       const notes = isPdfUrl(link.url) ? cleanAnnotations(link.annotations) : null;
@@ -636,8 +636,38 @@ function cleanPdfZoom(value) {
   return Number.isFinite(zoom) && zoom >= 25 && zoom <= 500 ? zoom : 0;
 }
 
-// link.pdf = { page?, pages?, zoom? }: where to resume, how long the file is, and your zoom.
-function cleanPdfInfo(page, pages, zoom) {
+// Pages turned in the reader: { all?, pages? }, in quarter turns to the right (1 to 3).
+// "all" is the turn of every page that is not listed; "pages" lists the others by number and may hold 0.
+const TABORA_MAX_TURNED_PAGES = 5000;
+
+function cleanPdfTurn(value) {
+  const quarter = (turn) => (Number.isInteger(turn) && turn >= 0 && turn <= 3 ? turn : -1);
+  const all = Math.max(0, quarter(value?.all));
+  const listed = value?.pages && typeof value.pages === "object" && !Array.isArray(value.pages) ? Object.entries(value.pages) : [];
+  const pages = Object.fromEntries(listed
+    .filter(([page, turn]) => /^[1-9]\d{0,5}$/.test(page) && Number(page) <= TABORA_MAX_PDF_PAGE && quarter(turn) >= 0 && turn !== all)
+    .slice(0, TABORA_MAX_TURNED_PAGES));
+  const turn = {};
+  if (all) turn.all = all;
+  if (Object.keys(pages).length) turn.pages = pages;
+  return turn.all || turn.pages ? turn : null;
+}
+
+// One quarter-turn number per page, and back to the short form with the most common turn as "all".
+function pdfTurnList(value, count) {
+  const turn = cleanPdfTurn(value);
+  return Array.from({ length: count }, (_, index) => turn?.pages?.[index + 1] ?? turn?.all ?? 0);
+}
+
+function pdfTurnFromList(list) {
+  const counts = [0, 0, 0, 0];
+  for (const turn of list) counts[turn] += 1;
+  const all = counts.indexOf(Math.max(...counts));
+  return cleanPdfTurn({ all, pages: Object.fromEntries(list.flatMap((turn, index) => (turn === all ? [] : [[index + 1, turn]]))) });
+}
+
+// link.pdf = { page?, pages?, zoom?, turn? }: where to resume, how long the file is, your zoom, and pages you turned.
+function cleanPdfInfo(page, pages, zoom, turned = null) {
   const resume = cleanPdfPage(page);
   const count = cleanPdfPageCount(pages);
   const level = cleanPdfZoom(zoom);
@@ -645,7 +675,9 @@ function cleanPdfInfo(page, pages, zoom) {
   if (count) info.pages = count;
   if (resume && (!count || resume <= count)) info.page = resume;
   if (level) info.zoom = level;
-  return info.page || info.pages || info.zoom ? info : null;
+  const turn = cleanPdfTurn(turned);
+  if (turn) info.turn = turn;
+  return info.page || info.pages || info.zoom || info.turn ? info : null;
 }
 
 // Highlights and pen strokes drawn in the reader. Positions are fractions of the page width, so they follow any zoom.
@@ -1433,19 +1465,19 @@ async function updateLink(boardId, linkId, values) {
     link.note = String(values.note || "").trim().slice(0, 2000);
     if (Object.hasOwn(values, "favIconUrl")) link.favIconUrl = safeFavIconUrl(values.favIconUrl);
     if (Object.hasOwn(values, "tags")) link.tags = cleanTags(values.tags);
-    const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(Object.hasOwn(values, "pdfPage") ? values.pdfPage : link.pdf?.page, link.pdf?.pages, link.pdf?.zoom) : null;
+    const pdfInfo = isPdfUrl(link.url) ? cleanPdfInfo(Object.hasOwn(values, "pdfPage") ? values.pdfPage : link.pdf?.page, link.pdf?.pages, link.pdf?.zoom, link.pdf?.turn) : null;
     if (pdfInfo) link.pdf = pdfInfo;
     else delete link.pdf;
   });
 }
 
 // The reader calls this as you read. Page 1 clears the resume point but keeps the page count.
-// zoom is the percent you set by hand, or 0 for "fit width".
-async function setLinkPdfProgress(linkId, page, pages, zoom = 0) {
+// zoom is the percent you set by hand, or 0 for "fit width". Leave turn out to keep the saved one; null clears it.
+async function setLinkPdfProgress(linkId, page, pages, zoom = 0, turn = undefined) {
   return updateTaboraState((state) => {
     const link = state.boards.flatMap((board) => board.links).find((item) => item.id === linkId);
     if (!link || !isPdfUrl(link.url)) return;
-    const info = cleanPdfInfo(page, pages, zoom);
+    const info = cleanPdfInfo(page, pages, zoom, turn === undefined ? link.pdf?.turn : turn);
     if (info) link.pdf = info;
     else delete link.pdf;
   });

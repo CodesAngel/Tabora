@@ -195,7 +195,14 @@ body.light-theme .reader-icon-button[aria-pressed="true"] { color: #0a7a52; }
   forced-color-adjust: none;
   transform-origin: 0 0;
   --total-scale-factor: calc(var(--scale-factor) * var(--user-unit, 1));
+  /* Without these pdf.js cannot set the size of the layer. */
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
 }
+/* pdf.js lays the text out for an upright page; a page that is turned, by the file or by you, turns the layer. */
+.textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.textLayer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
 .textLayer :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; }
 /* pdf.js only sets these variables on each piece of text; the size and stretch come from here, as in its own viewer. */
 .textLayer { --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
@@ -250,6 +257,7 @@ body.light-theme .reader-icon-button[aria-pressed="true"] { color: #0a7a52; }
 
 /* Highlights and pen strokes. Everything is sized from --w, the page width in pixels. */
 .annot-marks, .annot-ink, .annot-surface { position: absolute; inset: 0; }
+.annot-marks, .annot-ink { transform-origin: 0 0; }
 /* The layer blends as one piece, so the page text stays dark under the colour. */
 .annot-marks { z-index: 1; pointer-events: none; mix-blend-mode: multiply; }
 .textLayer { z-index: 2; }
@@ -275,6 +283,9 @@ body.light-theme .reader-icon-button[aria-pressed="true"] { color: #0a7a52; }
 
 .mark-bar { position: fixed; z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--reader-line); border-radius: 999px; background: var(--reader-bar); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 .mark-bar[hidden] { display: none; }
+.turn-bar { bottom: 24px; padding-left: 16px; transform: translateX(-50%); font-size: 13px; white-space: nowrap; }
+.turn-bar [hidden] { display: none; }
+#turnLabel { margin-right: 8px; }
 .mark-color { width: 22px; height: 22px; padding: 0; border: 1px solid rgba(0, 0, 0, 0.3); border-radius: 50%; cursor: pointer; }
 .mark-yellow { background: #ffd600; } .mark-green { background: #3cc86e; } .mark-pink { background: #ff69b4; } .mark-blue { background: #46a0ff; }
 .mark-color:hover { transform: scale(1.12); }

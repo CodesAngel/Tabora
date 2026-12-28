@@ -4,7 +4,7 @@ Browser new-tab extension (MV3, plain JS, no build step). Progress and decisions
 
 ## Code map
 - `shared.js`: state, storage, link and URL helpers (loaded first everywhere).
-- `reader.html` / `reader.js` / `reader.css`: the PDF reader (pdf.js in `vendor/pdfjs/`, unmodified). Highlights, notes and strokes live in `link.annotations`; `cleanAnnotations` in `shared.js` validates them.
+- `reader.html` / `reader.js` / `reader.css`: the PDF reader (pdf.js in `vendor/pdfjs/`, unmodified). Highlights, notes and strokes live in `link.annotations`; `cleanAnnotations` in `shared.js` validates them. Their positions are for the page as it is in the file; pages you turn (`link.pdf.turn`) only change the display, through `toScreen` and `toFile` in `reader.js`.
 - `tags.js`: tags and self-filling boards (`board.smart`), loaded before `dashboard.js`. Such a board has no links of its own: read any board through `boardLinkEntries(state, board)`, never `board.links`, when you show or open its links.
 - `dashboard.js` / `dashboard.html`: new-tab page. `features.js`: Workspace tools. `palette.js`: command palette (add new actions to `PALETTE_ACTIONS`). `popup.js`: toolbar popup. `background.js`: service worker.
 - All state writes go through `updateTaboraState` (Web Lock). Never nest calls.

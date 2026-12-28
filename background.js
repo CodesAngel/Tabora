@@ -71,7 +71,7 @@ extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 async function saveReaderWork({ linkId, changes, progress }) {
   if (changes) await updateLinkAnnotations(String(linkId), changes);
-  if (progress) await setLinkPdfProgress(String(linkId), progress.page, progress.pages, progress.zoom);
+  if (progress) await setLinkPdfProgress(String(linkId), progress.page, progress.pages, progress.zoom, progress.turn);
 }
 
 // A PDF tab that is closing hands its unsaved notes over, because its own storage write would be cut short.

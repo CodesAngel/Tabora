@@ -244,6 +244,19 @@ async function waitForTargets() {
     return { left: (text.left - page.left) / page.width, width: text.width / page.width, height: text.height / page.width };
   })()`);
   assert.ok(Math.abs(textBox.left - 40 / 300) < 0.01 && Math.abs(textBox.width - 152 / 300) < 0.02 && Math.abs(textBox.height - 48 / 300) < 0.02, `the text layer is off: ${JSON.stringify(textBox)}`);
+  // Turning a page: the invisible text turns with it, the turn is saved, and Undo takes it back.
+  const turnedText = `(() => {
+    const page = document.querySelector(".reader-page").getBoundingClientRect();
+    const span = document.querySelector(".reader-page .textLayer span")?.getBoundingClientRect();
+    return span && page.width > page.height ? { top: (span.top - page.top) / page.height, height: span.height / page.height, right: (page.right - span.right) / page.width } : null;
+  })()`;
+  await firstRead.reader.evaluate(`document.getElementById("turnPage").click()`);
+  await waitFor(firstRead.reader, `Boolean(${turnedText})`, "the turned page to draw");
+  const turnedBox = await firstRead.reader.evaluate(turnedText);
+  assert.ok(Math.abs(turnedBox.top - 40 / 300) < 0.01 && Math.abs(turnedBox.height - 152 / 300) < 0.02 && turnedBox.right > 0.3 && turnedBox.right < 0.5, `the text did not turn with the page: ${JSON.stringify(turnedBox)}`);
+  await waitFor(client, `(async () => (await getTaboraState()).boards[0].links[0].pdf?.turn?.pages?.[1] === 1)()`, "the turned page to be saved");
+  await firstRead.reader.evaluate(`document.getElementById("turnUndo").click()`);
+  await waitFor(client, `(async () => { const { pdf } = (await getTaboraState()).boards[0].links[0]; return pdf && !pdf.turn; })()`, "the undone turn to be saved");
   await firstRead.reader.evaluate(`(() => { const input = document.getElementById("pageInput"); input.value = "4"; input.dispatchEvent(new Event("change")); })()`);
   await new Promise((resolve) => setTimeout(resolve, 1500));
   const savedProgress = await client.evaluate(`(async () => { const link = (await getTaboraState()).boards[0].links[0]; return { ...link.pdf }; })()`);

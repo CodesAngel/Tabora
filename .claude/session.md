@@ -10,7 +10,8 @@ Last updated: 2026-12-28
 1. [ ] Update the user's PC copy (`D:\Projects\Tabora`): its local `main` was still at 3.5.1, with an unpushed commit `917b648` and unsaved `.gitignore` lines. Look at both before pulling.
 2. [ ] Upload 3.7.0 to the Chrome Web Store (only the user can). It can replace 3.6.0 if that was never uploaded. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
 3. [ ] The user runs Link health once on their own bookmarks.
-4. [ ] Next feature: the user picks. A rotate button in the reader is a small one.
+4. [ ] **Rotate button** in the reader is built on `claude/dreamy-noether-jisit9` (approved mockup, 2026-12-28), under `[Unreleased]`. Not merged: the user should try it first.
+5. [ ] Next feature: the user picks from the list below.
 
 **How the user wants to work:**
 - Show a mockup before building any new feature. Draw it over the real dashboard with its real styles; pictures from separate mockups have misled us before (see "Tried and dropped").
@@ -128,10 +129,11 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 
 ### Open questions and follow-ups
 - [x] Firefox 162, scripted with a real mouse (2026-12-28): links, search, popup, dialogs, reader, bookmark and pasted-link import with fetched titles, Rooms, vaults, dragging, palette, restore points.
+- [ ] **The PDF reader does not open any PDF in Firefox 128 and 140**, also in the released 3.7.0: it stays on the permission prompt, because pdf.js 6.5 needs newer browser features (128: `Iterator is not defined`). It works in 148, 152, 156 and 162; 141 to 147 are not tested. The rest of Tabora works in 128. The user has not decided: raise `strict_min_version`, or show a clear message and offer the browser's own viewer.
 - [x] Firefox 127 and older refuse to install Tabora: they reject `data_collection_permissions` in the manifest. 3.7.0 sets `strict_min_version` 128.0, but Firefox 127 still shows its unclear "invalid" message for a file, because it stops at that key first.
 - [x] `search.search` fallback (2026-12-28): works in real Firefox 109 and 110, but only in a copy without that manifest key, so no real user reaches it.
 - [x] Palette with Mac keys (2026-12-28): passes in Chromium set to report a Mac. Not tried on a real Mac.
-- [x] Reader (2026-12-28): 619-page book, real page scans and a 320-page made-up scan all pass. Idea: there is no rotate button, so sideways scans stay sideways.
+- [x] Reader (2026-12-28): 619-page book, real page scans and a 320-page made-up scan all pass. The missing rotate button is built since.
 
 ### Settings window (3.5.1)
 - Settings has five pages: General (`openLinksInNewTab`, Quick Save destination, shortcut, close tabs), Layout (density, toolbar and extras; nav id `data-settings-view="appearance"`), PDF reader, Tools, Data and backup (Account and Support merged; Reset in its own box). `data-view` names: general, appearance, reader, tools, data.
