@@ -1,6 +1,24 @@
 # Tabora: session notes
 
-Last updated: 2026-11-25
+Last updated: 2026-12-28
+
+## Start here next time
+
+**State:** all 17 bugs from the full code review are fixed and merged to `main` (PR 7, commits `1e92b0f` and `b02acab`). They are not released: the manifest still says 3.5.1 and the notes are under `[Unreleased]` in `CHANGELOG.md`. No CI runs on GitHub, so run the tests by hand.
+
+**Next, in this order:**
+1. Check by hand (none of this has been tested for real):
+   - [ ] Firefox, all main features.
+   - [ ] Open an online PDF and click Allow.
+   - [ ] Link health on real bookmarks, including one with a `#section`.
+   - [ ] "Close tabs after Save All Tabs" on a window where every tab gets saved: the window should stay open with a new tab.
+2. [ ] Release: raise the version in `manifest.json`, date the changelog section, add a row to the version table in `CHROMEWEBSTORE.md`.
+3. [ ] Then pick from "Left to do" below.
+
+**Noticed during the review, from reading the code only, not fixed:**
+- Middle-click on a bookmark uses the plain address, so it skips the PDF reader and "Recently opened".
+- An address ending in `.pdf` that is really a web page (a GitHub file page, for example) opens in the reader and fails there.
+- Local PDF paths work in Windows form or as `file:///`; a Linux or macOS path such as `/home/me/a.pdf` is refused.
 
 ## Where the designs live
 
@@ -86,7 +104,7 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - **Links:** `normalizeUrl` accepts `C:\x.pdf`, UNC paths and `file:///…pdf` only (`normalizeLocalPdf`); other local files are refused. `isLocalPdfUrl`, `isPdfUrl`, `linkOpenUrl`, `linkSubtitle`, `defaultLinkTitle` live in `shared.js`. Local PDFs get a PDF icon, skip metadata and Link health, and are left out of shared boards and Rooms. "Resume at page" field in the link dialog (`#linkPdfField`).
 - **Brave facts:** `showOpenFilePicker` does not exist, so no file handles. A Tabora page can `fetch("file:///…")` once the optional `file:///*` permission is granted and "Allow access to file URLs" is on. The Allow button needs the permission in the manifest, so after a manifest change a browser that kept the old one must be re-added (Load unpacked), not just reloaded. Fallbacks: "Choose the file…" and drag-and-drop.
 - **Reader:** `reader.html/js/css`, vendored pdf.js 6.5.438 (`vendor/pdfjs/`, 3.9 MB, no CMaps). Lazy canvas render around the viewport, drawn at the screen's real resolution (at least 2x when small), zoom 25–500%, fit width (capped at 1000 px) and fit page, page box, password prompt, search (Ctrl+F) over a pdf.js text layer, page previews, contents (outline), Notes tab.
-- **Saved per link:** `link.pdf = { page?, pages?, zoom? }` (`setLinkPdfProgress`, 500 ms after changes and on `pagehide`; skipped in private mode) and `link.annotations = { highlights?, strokes?, pins? }` (`setLinkAnnotations`, 600 ms debounce). Coordinates are fractions of the page width. Not written into the PDF.
+- **Saved per link:** `link.pdf = { page?, pages?, zoom? }` (`setLinkPdfProgress`, 500 ms after changes and on `pagehide`; skipped in private mode) and `link.annotations = { highlights?, strokes?, pins? }` (`updateLinkAnnotations`, 600 ms debounce). Coordinates are fractions of the page width. Not written into the PDF.
 - **Opening at a saved page:** `opening` flag; pages stay hidden ("Opening at page N…") until scrolled; only pages near the saved one are measured first, the rest in the background (`NEAR_PAGES`). `restoreTarget` keeps returning to the saved page until you scroll, click or press a key. The current page is the one with most of it on screen.
 - **Online PDFs:** open in the reader after a per-site optional permission (`origins: ["https://host/*"]`); a failed download offers Try again or the browser viewer.
 - **Settings:** `openPdfsInReader` (default on), `readerCtrlWheelZoom` (default on; Ctrl+wheel and Ctrl+/- zoom the PDF around the pointer).
@@ -104,7 +122,20 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 - The dialog uses the same measures as Workspace tools (920x660, 216px sidebar, 40px nav buttons, `feature-view-in` fade). Narrow layouts mirror the `.feature-*` rules in `styles.css`.
 - Open: "Export data" and "Export backup" are near duplicates (both kept). Narrow layout not checked by hand.
 
-### Data-loss and privacy fixes (unreleased)
+### Data-loss and privacy fixes (merged, unreleased)
 - **Undo** stores a change list (`createUndoChanges` / `applyUndoChanges`), not a whole state. Fields edited after the action keep the newer value.
 - **Reader notes** save as changes against `link.annotations` (`annotationChanges`, `updateLinkAnnotations`). A hidden or closing tab hands them to `background.js` (`tabora:save-reader-work`). Open tabs do not refresh each other's notes live.
 - **Rooms** use `sharedBoardSnapshot`, the same filter as `.tabora` files.
+- **Vaults:** the unlock update checks that the vault still exists, so a second submit does nothing.
+
+### Smaller fixes (merged, unreleased)
+- **Link health:** `checkedAddress` compares addresses without the `#section`. `updateLink` clears `link.health` when the address changes.
+- **Opening links:** `openSingleLink(link, event)` handles Ctrl/Cmd+click (new tab) and Shift+click (new window).
+- **Pasted links:** `parseTextLink` finds where the address starts, so titles and addresses may contain commas or bars.
+- **Rendering:** `renderBoards` keeps the new-board box (`form.dataset.pageId`) and leaves unchanged columns alone, so background saves do not interrupt typing.
+- **Titles:** links use `cleanLinkTitle` (240 characters); pages and boards use `cleanName` (60).
+- **Reader:** `drawing.erasing` holds the mode a drag started in; zoom steps start at 25%.
+
+### Running the smoke test on Linux
+- It passes in headless Chromium with `--window-size=1400,900`. At the default size the search-panel width check fails.
+- It types Windows-style temp paths, which Linux paths are not. The 2026-12-28 runs used a scratch copy with those paths changed to `file://` addresses; the copy is not in the repo.
