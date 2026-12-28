@@ -4,7 +4,7 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** 3.8.0 is on `main`, not published yet: the rotate button in the PDF reader, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. 3.7.0 (tags, boards that fill themselves) is the last published release. Nothing is half-built.
+**State:** "Download a copy with your notes" (`reader-copy.js`, approved mockup, 2026-12-28) is built on `claude/dreamy-noether-jisit9` and in the 3.8.0 changelog, not merged: the user should try it first. A release zip must now include `reader-copy.js`. 3.8.0 is on `main`, not published yet: the rotate button in the PDF reader, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. 3.7.0 (tags, boards that fill themselves) is the last published release. Nothing is half-built.
 
 **Next, in this order:**
 1. [ ] **The 3.8.0 release is on hold** (the user's choice, 2026-12-28: too little new in it). Do not tag or publish it. Add the next features to the 3.8.0 section of the changelog, and update its date, the store texts and the zip when the user asks for the release. They prefer a zip made on their PC with `git archive`; cloud sessions cannot publish.
@@ -21,7 +21,7 @@ Last updated: 2026-12-28
 **Features to build, in the suggested order** (the user has not picked one yet):
 1. ~~Tags and smart filters~~: built, see above.
 2. **Visible buttons:** link and board actions only appear on hover today.
-3. **Download a PDF with your notes in it:** a copy with highlights and drawings.
+3. ~~Download a PDF with your notes in it~~: built, see above.
 4. **Automatic backup files:** on a schedule, with an optional password.
 5. **Session timeline:** reopen windows closed earlier.
 6. **Quick capture:** save a piece of text with its link, and reminders.

@@ -53,7 +53,7 @@
 - **PDF files from your computer.** Paste a path such as `C:\docs\book.pdf` or `/home/you/book.pdf` to save it. Only `.pdf` files are accepted. Local paths are never shared in boards or Rooms.
 - **PDF reader that remembers your page.** A saved PDF (local or online) opens in Tabora's own reader. It saves the page you reach, shows "Page 42 of 300" and a progress bar on the bookmark, and reopens on that page without showing page 1 first. The first time, your browser asks whether Tabora may read local files, or the one website an online PDF comes from. You can turn the reader off in *Settings*; the browser's own viewer then opens the PDF at the page you set under *Resume at page*.
   - **Reading:** zoom (remembered per PDF), fit width, fit page, turning pages that are sideways, page previews, a table of contents when the PDF has one, text selection and copy, and search with <kbd>Ctrl</kbd>+<kbd>F</kbd>.
-  - **Marking up:** highlight text in four colours, stick typed notes on a page, and draw with a pen (four colours, three thicknesses, eraser, undo). A Notes tab lists them all and jumps to each.
+  - **Marking up:** highlight text in four colours, stick typed notes on a page, and draw with a pen (four colours, three thicknesses, eraser, undo). A Notes tab lists them all and jumps to each. Download a copy of the PDF with them in it, for other PDF programs.
   - **Zoom:** <kbd>Ctrl</kbd> + mouse wheel (or a trackpad pinch) zooms the PDF around the pointer instead of zooming the browser page. A setting turns this off.
   - **Where it is stored:** only the page number, page count, zoom, turned pages, highlights, notes and drawings are stored, in this browser profile. The PDF file is never copied or changed, so Brave's own viewer does not show your highlights. Local paths, highlights, notes and drawings are never shared in boards or Rooms.
 - **Link health check** finds links that are broken or have moved, and updates moved ones in one click.
@@ -202,6 +202,7 @@ tabora/
 ├── palette.js          The command palette (Ctrl+K)
 ├── popup.html/js       The toolbar popup
 ├── reader.html/js/css  The PDF reader that remembers your page
+├── reader-copy.js      Its "Download a copy with your notes"
 ├── vendor/pdfjs/       pdf.js 6.5.438 (Apache-2.0), unmodified; see vendor/pdfjs/README.txt
 │                       (legacy/ is its build for older browsers)
 ├── styles.css          Styles for the dashboard and popup

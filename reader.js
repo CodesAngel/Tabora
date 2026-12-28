@@ -5,6 +5,7 @@
 // and can save it as you read. Only the page number and page count are stored, never the file.
 
 const PDFJS_BASE = taboraApi.runtime.getURL("vendor/pdfjs/");
+const PDF_OPTIONS = { wasmUrl: `${PDFJS_BASE}wasm/`, standardFontDataUrl: `${PDFJS_BASE}standard_fonts/`, isEvalSupported: false };
 const FILE_ORIGIN = "file:///*";
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5];
 const RENDER_MARGIN = 1600;
@@ -83,6 +84,8 @@ const nodes = {
 
 let pdfjs = null;
 let pdfDoc = null;
+// Kept only while this tab is open, to check a copy of a protected PDF.
+let pdfPassword = "";
 let link = null;
 let settings = null;
 let pageCount = 0;
@@ -324,7 +327,8 @@ function askPassword(update, reason) {
   nodes.passwordForm.onsubmit = (event) => {
     event.preventDefault();
     nodes.passwordForm.hidden = true;
-    update(nodes.passwordInput.value);
+    pdfPassword = nodes.passwordInput.value;
+    update(pdfPassword);
   };
 }
 
@@ -384,12 +388,8 @@ async function openDocument(data) {
     showEngineProblem();
     return;
   }
-  const task = pdfjs.getDocument({
-    data,
-    wasmUrl: `${PDFJS_BASE}wasm/`,
-    standardFontDataUrl: `${PDFJS_BASE}standard_fonts/`,
-    isEvalSupported: false
-  });
+  pdfPassword = "";
+  const task = pdfjs.getDocument({ ...PDF_OPTIONS, data });
   task.onPassword = askPassword;
   let doc;
   try {

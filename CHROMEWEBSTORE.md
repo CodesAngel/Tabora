@@ -22,7 +22,7 @@ Add tags to any bookmark and find them from every page. Boards can also fill the
 
 Press Ctrl+K to run any action, open a bookmark or jump to a board by typing its name. Restore points, made daily and before big changes, let you go back to an earlier copy of your boards.
 
-Read saved PDFs in a built-in reader that remembers your page and keeps your highlights, notes and drawings in your browser. Turn pages that were scanned sideways, one at a time or all at once.
+Read saved PDFs in a built-in reader that remembers your page and keeps your highlights, notes and drawings in your browser. Turn pages that were scanned sideways, one at a time or all at once. Download a copy of a PDF with your highlights, drawings and notes in it.
 
 Use the toolbar popup to save the current tab or window. Open a new tab to manage pages, boards, links, wallpapers, recent activity, private local vaults, and workspace tools.
 
@@ -130,7 +130,7 @@ Tabora's Manifest V3 package is compatible with Chrome, Microsoft Edge, Brave, O
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
-| 3.8.0 | 2026-12-28 | PDF reader: turn sideways pages, one or all, with highlights and notes turning along. Fixes: PDFs open in older browsers, a second PDF dropped on an open one shows up, and text selection on pages with a rotation in the file. No new permissions | Draft |
+| 3.8.0 | 2026-12-28 | PDF reader: turn sideways pages, one or all, with highlights and notes turning along. Download a copy of a PDF with your highlights, drawings and notes in it. Fixes: PDFs open in older browsers, a second PDF dropped on an open one shows up, and text selection on pages with a rotation in the file. No new permissions | Draft |
 | 3.7.0 | 2026-12-28 | Tags on bookmarks, and boards that fill themselves by rules (unread PDFs, not opened in 3 months, added this week, by tag). Shared boards include tags. No new permissions | Draft |
 | 3.6.0 | 2026-12-28 | Command palette (Ctrl+K) and restore points. Bug fixes: undo, PDF notes and vaults no longer lose data, Rooms leave out local paths and PDF notes, PDF text selection and highlights line up with the words, middle-click and Ctrl+click open links correctly, Linux and macOS PDF paths, Firefox fixes for site access and PDFs. No new permissions | Draft |
 | 3.5.1 | 2026-12-09 | Settings window reorganised into five pages and styled like Workspace tools. No new permissions | Draft |

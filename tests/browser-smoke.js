@@ -244,6 +244,27 @@ async function waitForTargets() {
     return { left: (text.left - page.left) / page.width, width: text.width / page.width, height: text.height / page.width };
   })()`);
   assert.ok(Math.abs(textBox.left - 40 / 300) < 0.01 && Math.abs(textBox.width - 152 / 300) < 0.02 && Math.abs(textBox.height - 48 / 300) < 0.02, `the text layer is off: ${JSON.stringify(textBox)}`);
+  // A copy with notes: made, checked by the reader itself, and still a turned PDF with the note in it.
+  const copied = await firstRead.reader.evaluate(`(async () => {
+    notes.highlights.push({ id: "copy-h", page: 1, color: "yellow", rects: [[0.1, 0.4, 0.5, 0.1], [0.1, 0.48, 0.3, 0.1]], text: "" });
+    notes.strokes.push({ id: "copy-s", page: 1, color: "red", size: 0.004, points: [0.1, 0.2, 0.5, 0.2] });
+    notes.pins.push({ id: "copy-p", page: 1, x: 0.98, y: 0.1, text: "Remember (this) – ✓" });
+    turns[1] = 1;
+    try {
+      const data = await makeCopy(new Set(["highlights", "strokes", "pins"]));
+      const copy = await pdfjs.getDocument({ ...PDF_OPTIONS, data }).promise;
+      const found = await (await copy.getPage(1)).getAnnotations();
+      return { pages: copy.numPages, turned: (await copy.getPage(2)).rotate, types: found.map((item) => item.subtype).sort(), comment: found.some((item) => item.contentsObj?.str === "Remember (this) – ✓"), left: pdfDoc.annotationStorage.size };
+    } finally {
+      notes = { highlights: [], strokes: [], pins: [] };
+      turns[1] = 0;
+    }
+  })()`);
+  assert.equal(copied.pages, 5);
+  assert.equal(copied.turned, 90);
+  assert.deepEqual(copied.types.filter((type) => type !== "Popup"), ["Highlight", "Highlight", "Ink"]);
+  assert.equal(copied.comment, true);
+  assert.equal(copied.left, 0);
   // The engine for older browsers has to be there, and be the same version.
   const engines = await firstRead.reader.evaluate(`(async () => ({ used: pdfjs.version, legacy: (await import("./vendor/pdfjs/legacy/pdf.min.mjs")).version, worker: (await fetch("./vendor/pdfjs/legacy/pdf.worker.min.mjs")).ok }))()`);
   assert.deepEqual(engines, { used: engines.legacy, legacy: engines.used, worker: true });

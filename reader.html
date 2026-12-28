@@ -35,6 +35,7 @@
           <button id="penToggle" class="reader-icon-button" type="button" aria-pressed="false" aria-label="Pen" title="Draw on the page"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/><path d="m14 7 3 3"/></svg></button>
           <button id="noteToggle" class="reader-icon-button" type="button" aria-pressed="false" aria-label="Add a note" title="Add a note: click this, then click the page"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8 9h8M8 13h4"/></svg></button>
           <span class="reader-divider" aria-hidden="true"></span>
+          <button id="copyToggle" class="reader-icon-button" type="button" aria-expanded="false" aria-controls="copyPanel" aria-label="Download a copy with your notes" title="Download a copy with your notes"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v10M7.8 10 12 14.2 16.2 10"/><path d="M5 16.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5"/></svg></button>
           <button id="openInBrowser" class="reader-icon-button" type="button" aria-label="Open in the browser's PDF viewer" title="Open in the browser's own PDF viewer"><svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
         </div>
       </div>
@@ -75,6 +76,17 @@
       <button id="turnAll" class="reader-button reader-text-button" type="button" title="Give every other page the same turn">Turn all pages</button>
       <button id="turnUndo" class="reader-button reader-text-button" type="button">Undo</button>
     </div>
+    <form id="copyPanel" class="copy-panel" hidden role="dialog" aria-labelledby="copyTitle">
+      <h2 id="copyTitle">Download a copy with your notes</h2>
+      <div class="copy-kinds">
+        <label><input type="checkbox" data-copy-kind="highlights">Highlights<small></small></label>
+        <label><input type="checkbox" data-copy-kind="strokes">Drawings<small></small></label>
+        <label><input type="checkbox" data-copy-kind="pins">Notes<small></small></label>
+      </div>
+      <input id="copyName" class="copy-name" type="text" maxlength="160" autocomplete="off" spellcheck="false" aria-label="File name">
+      <button id="copySubmit" class="copy-submit" type="submit">Download</button>
+      <p id="copyStatus" role="status"></p>
+    </form>
     <div id="pinEditor" class="pin-editor" hidden role="dialog" aria-label="Note">
       <textarea id="pinText" maxlength="2000" rows="5" placeholder="Write a note" aria-label="Note text"></textarea>
       <div class="pin-actions"><button id="pinDelete" class="pin-button pin-delete" type="button">Delete</button><button id="pinDone" class="pin-button" type="button">Done</button></div>
@@ -107,5 +119,6 @@
     <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
     <script src="shared.js"></script>
     <script src="reader.js"></script>
+    <script src="reader-copy.js"></script>
   </body>
 </html>
