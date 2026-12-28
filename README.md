@@ -7,7 +7,7 @@
 **Your new tab, organized.** Turn every new tab into a calm, visual workspace of pages and boards for the links you actually use. Private by design: everything stays in your browser.
 
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-5ee39b?style=flat-square)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
-[![Version](https://img.shields.io/badge/version-3.1.0-5ee39b?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.8.0-5ee39b?style=flat-square)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5ee39b?style=flat-square)](LICENSE)
 [![Local-first](https://img.shields.io/badge/data-local--only-5ee39b?style=flat-square)](#privacy)
 
@@ -16,7 +16,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/images/dashboard.png" alt="The Tabora dashboard: page tabs across the top, link boards in columns over a dark leaf wallpaper, and the tool rail on the right" width="900">
+  <img src="docs/images/dashboard.png" alt="The Tabora dashboard: page tabs across the top, link boards with tags in columns over a dark library wallpaper, and the tool rail on the right" width="900">
 </p>
 
 ## Why Tabora
@@ -44,7 +44,7 @@
 
 ### Find
 
-- **Search in the header** across every page: titles, addresses, notes, and board and page names. Results from the current page come first, and results from other pages show which page they are on. Press <kbd>/</kbd> to start, <kbd>Enter</kbd> to open the first result, or <kbd>Shift</kbd>+<kbd>Enter</kbd> to search the web with your default search engine.
+- **Search in the header** across every page: titles, addresses, notes, tags, and board and page names. Results from the current page come first, and results from other pages show which page they are on. Press <kbd>/</kbd> to start, <kbd>Enter</kbd> to open the first result, or <kbd>Shift</kbd>+<kbd>Enter</kbd> to search the web with your default search engine.
 - **Tags and boards that fill themselves.** Add tags to any bookmark, then click a tag or search for `#design` to list its links from every page. A board can also fill itself by rules, such as unread PDFs, links not opened in 3 months, or everything with one tag.
 - **A menu on every link**: open it in a new tab, edit it, add tags, copy it, move it to another board, or delete it.
 - **Command palette** with <kbd>Ctrl</kbd>+<kbd>K</kbd>: type a few letters to run any action, open a bookmark, or jump to a page or board.
@@ -56,7 +56,7 @@
   - **Reading:** zoom (remembered per PDF), fit width, fit page, turning pages that are sideways, page previews, a table of contents when the PDF has one, text selection and copy, and search with <kbd>Ctrl</kbd>+<kbd>F</kbd>.
   - **Marking up:** highlight text in four colours, stick typed notes on a page, and draw with a pen (four colours, three thicknesses, eraser, undo). A Notes tab lists them all and jumps to each. Download a copy of the PDF with them in it, for other PDF programs.
   - **Zoom:** <kbd>Ctrl</kbd> + mouse wheel (or a trackpad pinch) zooms the PDF around the pointer instead of zooming the browser page. A setting turns this off.
-  - **Where it is stored:** only the page number, page count, zoom, turned pages, highlights, notes and drawings are stored, in this browser profile. The PDF file is never copied or changed, so Brave's own viewer does not show your highlights. Local paths, highlights, notes and drawings are never shared in boards or Rooms.
+  - **Where it is stored:** only the page number, page count, zoom, turned pages, highlights, notes and drawings are stored, in this browser profile. Your PDF file is never changed, so other viewers do not show your highlights unless you download a copy with them in it. Local paths, highlights, notes and drawings are never shared in boards or Rooms.
 - **Link health check** finds links that are broken or have moved, and updates moved ones in one click.
 
 ### Make it yours
@@ -68,10 +68,11 @@
 
 ### Stay safe
 
-- **Restore points**: Tabora keeps the last 10 copies of your pages and boards, made daily and before big changes. Go back in *Settings → Data and backup*. They live in this browser profile, so export a backup file too.
+- **Restore points**: Tabora keeps the last 10 copies of your pages and boards, made daily and before big changes. Go back in *Settings → Data and backup*. They live in this browser profile, so keep backup files too.
 - **Undo** the last change with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 - **Trash** keeps deleted boards and links for 30 days.
-- **Backup and restore**: export your whole workspace as a `.json` file and restore it later. The restore can be undone.
+- **Automatic backup files**: save your whole workspace to *Downloads / Tabora backups* every day, week or month, with an optional password, and keep as many as you like. Off until you turn it on in *Settings → Data and backup*. *Back up now* saves one by hand.
+- **Restore** a backup file later, or in another browser. The restore can be undone. Uploaded wallpapers are not in it.
 - **Private vaults** lock a page behind a password (AES-GCM, 600,000-round PBKDF2), together with its recent activity and trash.
 - **Privacy blur** hides board contents when you share your screen. **Private opening** opens links in a private window and keeps them out of your history.
 
@@ -81,7 +82,7 @@
 - **Shared Rooms** send a page as an encrypted code that expires after 24 hours. The password travels separately.
 - **Copy** a link, a board or a whole page as plain text.
 
-> **New in the next release:** each tab keeps its own page, saves can no longer overwrite each other, backups can be restored, and more. See the [changelog](CHANGELOG.md#unreleased).
+> **New in the next release:** automatic backup files. They are in the source code already, but not in 3.8.0. See the [changelog](CHANGELOG.md#unreleased).
 
 ## Install
 
@@ -94,14 +95,14 @@ Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons listings are coming
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/mehmoodulhaq570/tabora.git
+   git clone https://github.com/CodesAngel/Tabora.git
    ```
 
 2. Load it in your browser:
 
    | Browser | Steps |
    |---|---|
-   | Chrome, Edge, Brave, Opera, Vivaldi | Open the extensions page (for example `chrome://extensions`), turn on **Developer mode**, click **Load unpacked**, and select the `tabora` folder. |
+   | Chrome, Edge, Brave, Opera, Vivaldi | Open the extensions page (for example `chrome://extensions`), turn on **Developer mode**, click **Load unpacked**, and select the `Tabora` folder. |
    | Firefox | Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select `manifest.json`. |
 
 3. Open a new tab. Tabora is your new-tab page.
@@ -150,7 +151,8 @@ Tabora has no account, no server and no analytics.
 - Restore points are copies kept in the same place. Something you delete for good can stay in them until 10 newer ones have replaced them. A page you lock in a vault is removed from them.
 - Tabora contacts a website only after you grant optional site access: to fetch the title and icon of a link you save, to run the link health check, or to download an online PDF you open in the reader. The first two send no cookies. A PDF download sends your cookies for that site, so PDFs behind a sign-in open.
 - "Search the web" hands what you typed to your browser's default search engine.
-- Exports, backups and shared files stay on your device until you choose to share them.
+- Exports, backups and shared files stay on your device until you choose to share them. A backup file without a password can be read by anyone who can open it.
+- The password of your backup files is never stored. Tabora keeps a key made from it in this browser, and that key cannot be read back. A lost password cannot be recovered.
 
 ### Permissions
 
@@ -193,7 +195,7 @@ Tabora is plain JavaScript, HTML and CSS, with no build step and no dependencies
 ### Project structure
 
 ```text
-tabora/
+Tabora/
 ├── manifest.json       Extension manifest (Manifest V3, Chromium and Firefox)
 ├── shared.js           State layer: storage, locking, migrations, import/export, wallpapers
 ├── background.js       Service worker: Quick Save shortcut, recording opened links
@@ -212,6 +214,7 @@ tabora/
 ├── assets/             Wallpapers, thumbnails and the bundled font
 ├── icons/              Extension icons
 ├── docs/images/        README images
+├── docs/store/         Chrome Web Store pictures
 └── tests/              Unit tests and a browser smoke test
 ```
 
@@ -219,6 +222,7 @@ tabora/
 
 - **One state object** is stored under a single `storage.local` key and normalized on every read (`normalizeState`). Older data is upgraded automatically.
 - **All writes are serialized.** `updateTaboraState` runs each read-change-write inside a Web Lock, so the dashboard, popup and background worker never overwrite each other. Don't call it from inside another update; Web Locks are not re-entrant.
+- **Two things live outside that state:** restore points, and the settings of the automatic backup files (`taboraAutoBackup`). Restoring an older copy therefore never changes them.
 - **Per-tab state stays in memory.** The current page and Organize mode belong to each tab; storage only remembers the last page used.
 - **Undo** stores what the last undoable action changed (`createUndoChanges`), so undoing it keeps newer work; trash keeps items for 30 days.
 

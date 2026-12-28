@@ -6,7 +6,7 @@ Thank you for your interest in contributing to Tabora. This document provides gu
 
 ### Prerequisites
 
-- Node.js and npm installed
+- Node.js 22 or newer, for the tests
 - Git configured on your machine
 - Chrome or Chromium-based browser for testing
 - Basic understanding of JavaScript, HTML, and CSS
@@ -16,21 +16,19 @@ Thank you for your interest in contributing to Tabora. This document provides gu
 1. Fork the repository on GitHub
 2. Clone your fork locally:
    ```bash
-   git clone https://github.com/YOUR_USERNAME/tabora.git
-   cd tabora
+   git clone https://github.com/YOUR_USERNAME/Tabora.git
+   cd Tabora
    ```
 3. Create a new branch for your work:
    ```bash
    git checkout -b feature/your-feature-name
    ```
-4. Install dependencies:
-   ```bash
-   npm install
-   ```
-5. Load the extension in Chrome for testing:
+4. Load the extension in Chrome for testing:
    - Open `chrome://extensions/`
    - Enable "Developer mode"
    - Click "Load unpacked" and select the project directory
+
+There is nothing to install or build: Tabora is plain JavaScript without dependencies.
 
 ## Types of Contributions
 
@@ -137,9 +135,10 @@ Before submitting:
 1. Test manually in Chrome and ensure no errors in console
 2. Test in incognito mode
 3. Test with sample data and edge cases
-4. Run existing tests:
+4. Run the unit tests (the README also explains the browser smoke test):
    ```bash
-   npm test
+   node tests/shared.test.js
+   node --test tests/background.test.js
    ```
 5. Add tests for new functionality
 
