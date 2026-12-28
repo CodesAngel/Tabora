@@ -4,11 +4,11 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** Always-visible buttons (`alwaysShowButtons`, approved mockup, 2026-12-28) are merged into `main` and in the 3.8.0 changelog. The Store picture of the dashboard has to be taken again before the release. "Download a copy with your notes" (`reader-copy.js`, approved mockup, 2026-12-28) is merged into `main` and in the 3.8.0 changelog. Not tested in Adobe Acrobat: ask the user to open one copy there before the release. A release zip must now include `reader-copy.js`. 3.8.0 is on `main`, not published yet: the rotate button in the PDF reader, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. 3.7.0 (tags, boards that fill themselves) is the last published release. Nothing is half-built.
+**State:** 3.8.0 is ready to publish (version, changelog, store texts, new store pictures 1, 3 and 4, tested zip): always-visible buttons with a link menu (`alwaysShowButtons`), "Download a copy with your notes" (`reader-copy.js`), the rotate button, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. 3.7.0 (tags, boards that fill themselves) is the last published release. Nothing is half-built.
 
 **Next, in this order:**
-1. [ ] **The 3.8.0 release is on hold** (the user's choice, 2026-12-28: too little new in it). Do not tag or publish it. Add the next features to the 3.8.0 section of the changelog, and update its date, the store texts and the zip when the user asks for the release. They prefer a zip made on their PC with `git archive`; cloud sessions cannot publish.
-2. [ ] Chrome Web Store (only the user can upload): the published 3.7.0 can go up now, or wait for 3.8.0. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
+1. [ ] The user publishes tag `v3.8.0` with a zip made on their PC with `git archive` (cloud sessions cannot). The zip must include `reader-copy.js` and `tags.js`: 179 files. Check the release afterwards. Not tested in Adobe Acrobat: ask the user to open one PDF copy there.
+2. [ ] Chrome Web Store (only the user can upload): upload 3.8.0 once it is published. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
 3. [ ] Update the user's PC copy (`D:\Projects\Tabora`): its local `main` was still at 3.5.1, with an unpushed commit `917b648` and unsaved `.gitignore` lines. Look at both before pulling.
 4. [ ] The user runs Link health once on their own bookmarks.
 5. [ ] Next feature: the user picks from the list below.

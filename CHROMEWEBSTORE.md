@@ -18,7 +18,7 @@ Tabora replaces the new-tab page with a visual workspace for organizing browser 
 
 Create pages for different areas of your life, arrange links into customizable boards, selectively import complete browser bookmark folders or individual links, save the current browser window, find duplicate links, restore deleted items, and switch between original light and dark themes.
 
-Add tags to any bookmark and find them from every page. Boards can also fill themselves, for example with unread PDFs, links you have not opened in 3 months, or everything with one tag.
+Add tags to any bookmark and find them from every page. Boards can also fill themselves, for example with unread PDFs, links you have not opened in 3 months, or everything with one tag. A menu on every link opens it in a new tab, edits it, adds tags, copies it, or moves it to another board.
 
 Press Ctrl+K to run any action, open a bookmark or jump to a board by typing its name. Restore points, made daily and before big changes, let you go back to an earlier copy of your boards.
 
@@ -130,7 +130,7 @@ Tabora's Manifest V3 package is compatible with Chrome, Microsoft Edge, Brave, O
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
-| 3.8.0 | 2026-12-28 | PDF reader: turn sideways pages, one or all, with highlights and notes turning along. Download a copy of a PDF with your highlights, drawings and notes in it. Fixes: PDFs open in older browsers, a second PDF dropped on an open one shows up, and text selection on pages with a rotation in the file. No new permissions | Draft |
+| 3.8.0 | 2026-12-28 | Always-visible buttons, with a menu on every link that also moves it to another board. PDF reader: turn sideways pages, one or all, with highlights and notes turning along. Download a copy of a PDF with your highlights, drawings and notes in it. Fixes: PDFs open in older browsers, a second PDF dropped on an open one shows up, and text selection on pages with a rotation in the file. No new permissions | Draft |
 | 3.7.0 | 2026-12-28 | Tags on bookmarks, and boards that fill themselves by rules (unread PDFs, not opened in 3 months, added this week, by tag). Shared boards include tags. No new permissions | Draft |
 | 3.6.0 | 2026-12-28 | Command palette (Ctrl+K) and restore points. Bug fixes: undo, PDF notes and vaults no longer lose data, Rooms leave out local paths and PDF notes, PDF text selection and highlights line up with the words, middle-click and Ctrl+click open links correctly, Linux and macOS PDF paths, Firefox fixes for site access and PDFs. No new permissions | Draft |
 | 3.5.1 | 2026-12-09 | Settings window reorganised into five pages and styled like Workspace tools. No new permissions | Draft |
