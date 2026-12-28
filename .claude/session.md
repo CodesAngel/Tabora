@@ -10,7 +10,7 @@ Last updated: 2026-12-28
 1. [ ] Update the user's PC copy (`D:\Projects\Tabora`): its local `main` was still at 3.5.1, with an unpushed commit `917b648` and unsaved `.gitignore` lines. Look at both before pulling.
 2. [ ] Upload 3.7.0 to the Chrome Web Store (only the user can). It can replace 3.6.0 if that was never uploaded. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
 3. [ ] The user runs Link health once on their own bookmarks.
-4. [ ] **Rotate button** in the reader is built on `claude/dreamy-noether-jisit9` (approved mockup, 2026-12-28), under `[Unreleased]`. Not merged: the user should try it first.
+4. [ ] **Rotate button** in the reader is built and merged into `main` (approved mockup, 2026-12-28), under `[Unreleased]`. Not released yet.
 5. [ ] Next feature: the user picks from the list below.
 
 **How the user wants to work:**
