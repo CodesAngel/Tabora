@@ -6,7 +6,7 @@ Last updated: 2026-12-28
 
 **State:** 3.8.0 is on `main`, tagged `v3.8.0` and published on GitHub with its zip (checked: same 179 files as commit `3181ff9`, notes match, and the smoke test passes on it). It holds always-visible buttons with a link menu (`alwaysShowButtons`), "Download a copy with your notes" (`reader-copy.js`), the rotate button, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. Nothing is half-built.
 
-**Unreleased:** automatic backup files (`backup.js`, approved mockup, 2026-12-28) are built on `claude/dreamy-noether-jisit9`, not merged: the user should try them first. A release zip must include `backup.js`, and the Store needs the text for the new optional `downloads` permission (in `CHROMEWEBSTORE.md`). Store picture 5 (Data and backup) has to be taken again.
+**Unreleased:** automatic backup files (`backup.js`, approved mockup, 2026-12-28) are merged into `main`, not released. A release zip must include `backup.js`, and the Store needs the text for the new optional `downloads` permission (in `CHROMEWEBSTORE.md`). Store picture 5 (Data and backup) has to be taken again.
 
 **Next, in this order:**
 1. [ ] Ask the user whether a downloaded PDF copy opens well in Adobe Acrobat, comment included (not tested).
