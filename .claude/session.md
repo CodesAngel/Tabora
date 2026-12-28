@@ -4,13 +4,13 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** 3.7.0 is on `main`, tagged `v3.7.0` and published on GitHub with its zip (checked: same 176 files as the commit, and the smoke test passes on it) (version, changelog, store texts, new dashboard picture): tags, boards that fill themselves, and `strict_min_version` 128 for Firefox. Nothing is half-built.
+**State:** 3.8.0 is on `main`, not published yet: the rotate button in the PDF reader, PDFs in older browsers (pdf.js legacy build), and a second PDF dropped on an open one. 3.7.0 (tags, boards that fill themselves) is the last published release. Nothing is half-built.
 
 **Next, in this order:**
-1. [ ] Update the user's PC copy (`D:\Projects\Tabora`): its local `main` was still at 3.5.1, with an unpushed commit `917b648` and unsaved `.gitignore` lines. Look at both before pulling.
-2. [ ] Upload 3.7.0 to the Chrome Web Store (only the user can). It can replace 3.6.0 if that was never uploaded. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
-3. [ ] The user runs Link health once on their own bookmarks.
-4. [ ] **Rotate button** in the reader is built and merged into `main` (approved mockup, 2026-12-28), under `[Unreleased]`. Not released yet.
+1. [ ] The user publishes tag `v3.8.0` with `Tabora-v3.8.0.zip` from their PC (cloud sessions cannot). They prefer a zip made there with `git archive`, not a download. Check the release afterwards.
+2. [ ] Upload 3.8.0 to the Chrome Web Store (only the user can); it can replace 3.6.0 and 3.7.0 if those were never uploaded. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
+3. [ ] Update the user's PC copy (`D:\Projects\Tabora`): its local `main` was still at 3.5.1, with an unpushed commit `917b648` and unsaved `.gitignore` lines. Look at both before pulling.
+4. [ ] The user runs Link health once on their own bookmarks.
 5. [ ] Next feature: the user picks from the list below.
 
 **How the user wants to work:**

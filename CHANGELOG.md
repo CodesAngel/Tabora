@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-28
+
 ### Added
 
 - **Turn pages in the PDF reader.** The new button next to *Fit page*, or <kbd>R</kbd>, turns the page you are on a quarter to the right. A small bar then offers *Turn all pages* and *Undo*. Tabora remembers the turned pages, and highlights, notes and drawings turn with them. The PDF file itself does not change.
@@ -265,7 +267,8 @@ A reliability, privacy and polish release, based on a full code audit. It also b
 
 - First version of Tabora.
 
-[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.7.0...HEAD
+[Unreleased]: https://github.com/mehmoodulhaq570/tabora/compare/v3.8.0...HEAD
+[3.8.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.1...v3.6.0
 [3.5.1]: https://github.com/mehmoodulhaq570/tabora/compare/v3.5.0...v3.5.1
