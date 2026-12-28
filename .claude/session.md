@@ -4,10 +4,10 @@ Last updated: 2026-12-28
 
 ## Start here next time
 
-**State:** 3.7.0 is on `main` (version, changelog, store texts, new dashboard picture): tags, boards that fill themselves, and `strict_min_version` 128 for Firefox. 3.6.0 is the last published release until the user publishes 3.7.0. Nothing is half-built.
+**State:** 3.7.0 is on `main`, tagged `v3.7.0` and published on GitHub with its zip (checked: same 176 files as the commit, and the smoke test passes on it) (version, changelog, store texts, new dashboard picture): tags, boards that fill themselves, and `strict_min_version` 128 for Firefox. Nothing is half-built.
 
 **Next, in this order:**
-1. [ ] The user publishes tag `v3.7.0` with `Tabora-v3.7.0.zip` from their PC (cloud sessions cannot).
+1. [ ] Update the user's PC copy (`D:\Projects\Tabora`): its local `main` was still at 3.5.1, with an unpushed commit `917b648` and unsaved `.gitignore` lines. Look at both before pulling.
 2. [ ] Upload 3.7.0 to the Chrome Web Store (only the user can). It can replace 3.6.0 if that was never uploaded. Pictures are in `docs/store/`, texts in `CHROMEWEBSTORE.md`.
 3. [ ] The user runs Link health once on their own bookmarks.
 4. [ ] Next feature: the user picks. A rotate button in the reader is a small one.
