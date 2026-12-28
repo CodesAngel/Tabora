@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Tabora now remembers when each bookmark was last opened. For links you opened before this version and that are no longer under Recently opened, *Last opened* counts from the day you saved them.
 - Shared boards, pages and Rooms include the tags of their links.
-- Tabora now states that it needs Firefox 128 or newer. Older versions already refused to install it, with a message that the file was corrupt.
+- The manifest and README now say that Tabora needs Firefox 128 or newer. Older versions could not install it before either.
 
 ## [3.6.0] - 2026-12-28
 

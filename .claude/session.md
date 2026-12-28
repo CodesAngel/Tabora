@@ -128,7 +128,7 @@ The rail, the confirmation dialogs and Organize mode stay as they are.
 
 ### Open questions and follow-ups
 - [x] Firefox 162, scripted with a real mouse (2026-12-28): links, search, popup, dialogs, reader, bookmark and pasted-link import with fetched titles, Rooms, vaults, dragging, palette, restore points.
-- [x] Firefox 127 and older refuse to install Tabora: they reject `data_collection_permissions` in the manifest. 3.7.0 says so with `strict_min_version` 128.0.
+- [x] Firefox 127 and older refuse to install Tabora: they reject `data_collection_permissions` in the manifest. 3.7.0 sets `strict_min_version` 128.0, but Firefox 127 still shows its unclear "invalid" message for a file, because it stops at that key first.
 - [x] `search.search` fallback (2026-12-28): works in real Firefox 109 and 110, but only in a copy without that manifest key, so no real user reaches it.
 - [x] Palette with Mac keys (2026-12-28): passes in Chromium set to report a Mac. Not tried on a real Mac.
 - [x] Reader (2026-12-28): 619-page book, real page scans and a 320-page made-up scan all pass. Idea: there is no rotate button, so sideways scans stay sideways.
