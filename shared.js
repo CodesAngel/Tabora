@@ -502,6 +502,11 @@ function isLocalPdfUrl(value) {
   return /^file:/i.test(String(value || ""));
 }
 
+// Firefox never lets an extension read or open a file by its path, whatever the permissions say.
+function canOpenLocalFiles() {
+  return typeof taboraApi.runtime.getBrowserInfo !== "function";
+}
+
 function isPdfUrl(value) {
   try {
     return /\.pdf$/i.test(new URL(value).pathname);

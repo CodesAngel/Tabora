@@ -10,12 +10,14 @@ The three problems noticed during the review (middle-click, web pages ending in 
 
 **Next, in this order:**
 1. Check by hand. Scripted runs in Chromium and Firefox 162 (2026-12-28, scripts not in the repo) covered part of this:
-   - [ ] Firefox: links, search, the reader with an online PDF, and the popup and dialogs opening all pass. Still to do: a local PDF, import, Rooms, vaults, dragging, how it looks.
-   - [ ] Online PDF: Allow works in Firefox with the browser's own question switched off. Click through the real question once.
+   - [x] Firefox: links, search, popup, dialogs, the reader (online and local PDFs), bookmark and pasted-link import, Rooms, vaults and dragging, with a real mouse and screenshots.
+   - [x] Online PDF: the browser's own question, clicked with a real mouse in Chromium and Firefox.
    - [ ] Link health: a `#section` link passes in Chromium. Try it on your own bookmarks.
    - [x] "Close tabs after Save All Tabs" leaves the window open with a new tab, in both browsers.
 2. [ ] Release: raise the version in `manifest.json`, date the changelog section, add a row to the version table in `CHROMEWEBSTORE.md`.
 3. [ ] Then pick from "Left to do" below.
+
+**Firefox rules found while testing:** call `permissions.request` before any `await` in a click handler, or Firefox refuses to ask. Firefox cannot read or open `file:` addresses at all (`canOpenLocalFiles`), so local PDFs always go through the file picker.
 
 **How `.pdf` web pages are handled:** `isPdfWebPage` (`shared.js`) knows GitHub, GitLab, Bitbucket and Wikipedia file pages. For any other site the reader looks at the download and goes to the page when it is HTML. Links that already have reading progress or notes stay in the reader.
 

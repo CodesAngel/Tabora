@@ -28,6 +28,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Middle-click opens a bookmark like a normal click**, in a background tab: PDFs open in the reader, the link shows up in Recently opened, and private opening is respected.
 - **Web pages whose address ends in `.pdf`**, such as a GitHub file page, open as web pages instead of failing in the PDF reader.
 - **Online PDFs on an address with a port** (such as `http://nas:8080/book.pdf`) load in Firefox after you click Allow.
+- **Fetching titles and icons works in Firefox**, when adding a link or importing. Firefox never showed the site-access question, so nothing was fetched.
+- **Local PDFs in Firefox** open straight to a file picker. The reader used to ask for a permission and then a browser setting that Firefox does not have.
 - **Linux and macOS paths** such as `/home/you/book.pdf` can be saved as local PDFs.
 
 ## [3.5.1] - 2026-12-09

@@ -748,10 +748,10 @@ async function fetchLinkMetadata(url) {
 
 async function requestLinkMetadataAccess() {
   if (!extensionApi.permissions?.request) return false;
-  const request = { origins: ["http://*/*", "https://*/*"] };
   try {
-    if (extensionApi.permissions.contains && await extensionApi.permissions.contains(request)) return true;
-    return await extensionApi.permissions.request(request);
+    // Nothing may be awaited before this: Firefox then no longer counts it as a click and refuses to ask.
+    // When access was already given, it answers right away without asking.
+    return await extensionApi.permissions.request({ origins: ["http://*/*", "https://*/*"] });
   } catch {
     return false;
   }
@@ -991,6 +991,7 @@ function boardMenuItems(board) {
 }
 
 const LOCAL_FILE_HELP = "Could not open this PDF. In your browser's extension settings, turn on \"Allow access to file URLs\" for Tabora.";
+const FIREFOX_FILE_HELP = "Firefox does not let extensions open files. Turn on Tabora's PDF reader in Settings and pick the file there.";
 const PRIVATE_OPENING_HELP ="Private opening is unavailable. Allow Tabora in private windows from your browser's extension settings.";
 
 async function openBoard(board) {
@@ -1031,7 +1032,7 @@ async function openSingleLink(link, event = null) {
     }
   } catch (error) {
     console.error("Could not open link", error);
-    if (isLocalPdfUrl(link.url)) showToast(LOCAL_FILE_HELP, "warning");
+    if (isLocalPdfUrl(link.url)) showToast(canOpenLocalFiles() ? LOCAL_FILE_HELP : FIREFOX_FILE_HELP, "warning");
     else showToast(incognito ? PRIVATE_OPENING_HELP : "Could not open this link", "warning");
   }
 }

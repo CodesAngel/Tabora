@@ -1,4 +1,4 @@
-/* global TABORA_HIGHLIGHT_COLORS, TABORA_PEN_COLORS, TABORA_MAX_STROKES, TABORA_MAX_PINS, annotationChanges, updateLinkAnnotations, makeId, taboraApi, getTaboraState, setLinkPdfProgress, linkOpenUrl, isLocalPdfUrl, isPdfUrl, cleanPdfPage, cleanPdfPageCount, cleanPdfZoom */
+/* global TABORA_HIGHLIGHT_COLORS, TABORA_PEN_COLORS, TABORA_MAX_STROKES, TABORA_MAX_PINS, annotationChanges, updateLinkAnnotations, makeId, taboraApi, getTaboraState, setLinkPdfProgress, linkOpenUrl, isLocalPdfUrl, isPdfUrl, canOpenLocalFiles, cleanPdfPage, cleanPdfPageCount, cleanPdfZoom */
 "use strict";
 
 // Tabora's own PDF reader. It draws the pages itself (pdf.js), so it knows which page you are on
@@ -230,6 +230,14 @@ async function requestSourcePermission() {
 
 async function showAccessPrompt(failure) {
   const online = !isLocalPdfUrl(link.url);
+  if (!online && !canOpenLocalFiles()) {
+    showPrompt({
+      title: "Pick the file to read it",
+      text: `Firefox does not let extensions open files by themselves, so pick this one each time: ${localPath()}. Your page, highlights and notes are saved and come back.`,
+      actions: [{ ...chooseFileAction, primary: true }]
+    });
+    return;
+  }
   const hasPermission = await taboraApi.permissions.contains({ origins: [sourceOrigin()] }).catch(() => false);
   const fileAccess = online || await fileSchemeAccessAllowed();
   if (!hasPermission) {
